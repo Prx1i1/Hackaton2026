@@ -5,7 +5,9 @@ Haven is a Tauri + React smart home dashboard. It loads rooms and devices from a
 ## Local mock home service
 
 - Rust commands in `src-tauri/src/home.rs` provide a seeded home snapshot and add-device operation without network requests.
-- The frontend calls `get_home_snapshot` and `add_device` through Tauri `invoke`.
+- Device controls in the mock support power, light level, thermostat targets, humidity targets, and blind position.
+- AI auto-control applies the existing learned temperature predictions when enabled. Manual thermostat setpoints continue training the model when auto-control is off. Other device categories are currently controlled manually.
+- The frontend calls `get_home_snapshot`, `add_device`, `set_device_settings`, and `set_ai_automation` through Tauri `invoke`.
 - Mock data and added devices live in memory and reset when the app restarts.
 - The command payload and response types are kept compatible with the frontend `Room`, `Device`, and `NewDevice` types so the mock can later be replaced by a real service.
 

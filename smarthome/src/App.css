@@ -77,7 +77,7 @@ a {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 18px;
 }
 
 .topbar-label,
@@ -537,6 +537,14 @@ h1 {
 }
 
 @media (max-width: 760px) {
+  .topbar-right {
+    gap: 12px;
+  }
+
+  .topbar-label {
+    display: none;
+  }
+
   .dashboard {
     padding-top: 30px;
   }
@@ -576,6 +584,10 @@ h1 {
   .topbar {
     height: 66px;
     padding: 0 20px;
+  }
+
+  .topbar-right {
+    gap: 8px;
   }
 
   .topbar-label {
@@ -660,6 +672,12 @@ h1 {
   }
 
   .room-count {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .connection-indicator {
     display: none;
   }
 }

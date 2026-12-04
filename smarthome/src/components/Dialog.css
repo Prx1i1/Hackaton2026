@@ -206,6 +206,122 @@
   text-transform: capitalize;
 }
 
+.device-controls {
+  display: grid;
+  gap: 15px;
+  margin-top: 21px;
+}
+
+.device-controls-heading {
+  margin: 0;
+  color: #78837a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.power-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid #e8ece6;
+  border-radius: 11px;
+  background: #fafbf9;
+}
+
+.power-control > div {
+  display: grid;
+  gap: 3px;
+}
+
+.power-control strong {
+  color: #344239;
+  font-size: 12px;
+}
+
+.power-control span {
+  color: #879188;
+  font-size: 10px;
+}
+
+.power-toggle {
+  flex: 0 0 auto;
+  min-width: 76px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dfe5dc;
+  border-radius: 9px;
+  color: #536157;
+  background: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.power-toggle.is-on {
+  border-color: #d3e2d0;
+  color: #4b744e;
+  background: #f0f6ed;
+}
+
+.power-toggle:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.setting-slider {
+  display: grid;
+  gap: 7px;
+}
+
+.setting-slider-heading,
+.setting-slider-range {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-slider-heading {
+  color: #556259;
+  font-size: 11px;
+}
+
+.setting-slider-heading strong {
+  color: #35473a;
+  font-size: 11px;
+}
+
+.setting-slider input {
+  width: 100%;
+  margin: 3px 0;
+  accent-color: #547a57;
+  cursor: pointer;
+}
+
+.setting-slider-range {
+  color: #9aa39b;
+  font-size: 9px;
+}
+
+.current-reading {
+  margin: -5px 0;
+  color: #859087;
+  font-size: 10px;
+}
+
+.device-save-button {
+  justify-self: end;
+}
+
+.device-control-error {
+  margin: 0;
+  color: #b64f43;
+  font-size: 11px;
+}
+
 @keyframes dialog-appear {
   from {
     opacity: 0;
@@ -272,4 +388,51 @@
 
 :root[data-theme="dark"] .device-properties dd {
   color: #e0e8e1;
+}
+
+:root[data-theme="dark"] .device-controls-heading {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .power-control {
+  border-color: #364239;
+  background: #1a241e;
+}
+
+:root[data-theme="dark"] .power-control strong,
+:root[data-theme="dark"] .setting-slider-heading strong {
+  color: #dce5dc;
+}
+
+:root[data-theme="dark"] .power-control span,
+:root[data-theme="dark"] .current-reading {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .power-toggle {
+  border-color: #3d4a40;
+  color: #c5d0c7;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .power-toggle.is-on {
+  border-color: #4d694d;
+  color: #c2d5b6;
+  background: #2c3b30;
+}
+
+:root[data-theme="dark"] .setting-slider-heading {
+  color: #c1ccc3;
+}
+
+:root[data-theme="dark"] .setting-slider input {
+  accent-color: #a6c39d;
+}
+
+:root[data-theme="dark"] .setting-slider-range {
+  color: #8d9a8f;
+}
+
+:root[data-theme="dark"] .device-control-error {
+  color: #f0b5a8;
 }

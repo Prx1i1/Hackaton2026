@@ -16,6 +16,8 @@ export function deviceIcon(type: string) {
   const normalizedType = type.toLowerCase();
   if (normalizedType.includes("light") || normalizedType.includes("lamp")) return "◉";
   if (normalizedType.includes("thermostat") || normalizedType.includes("climate")) return "◌";
+  if (normalizedType.includes("humid")) return "≈";
+  if (normalizedType.includes("blind") || normalizedType.includes("curtain")) return "▤";
   if (normalizedType.includes("speaker") || normalizedType.includes("audio")) return "♫";
   if (normalizedType.includes("lock")) return "▣";
   return "◇";

@@ -1,0 +1,240 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { Device, DeviceSettingsUpdate } from "../types";
+
+type DeviceControlsProps = {
+  device: Device;
+  onSave: (deviceId: string, updates: DeviceSettingsUpdate) => Promise<void>;
+};
+
+type SliderProps = {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  formatValue: (value: number) => string;
+  onChange: (value: number) => void;
+  disabled: boolean;
+};
+
+function SettingSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  formatValue,
+  onChange,
+  disabled,
+}: SliderProps) {
+  return (
+    <label className="setting-slider">
+      <span className="setting-slider-heading">
+        <span>{label}</span>
+        <strong>{formatValue(value)}</strong>
+      </span>
+      <input
+        max={max}
+        min={min}
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        step={step}
+        type="range"
+        value={value}
+        disabled={disabled}
+      />
+      <span className="setting-slider-range">
+        <span>{formatValue(min)}</span>
+        <span>{formatValue(max)}</span>
+      </span>
+    </label>
+  );
+}
+
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "Could not update this device.";
+}
+
+export function DeviceControls({ device, onSave }: DeviceControlsProps) {
+  const [draft, setDraft] = useState<DeviceSettingsUpdate>(() => ({
+    power: device.settings.power,
+    brightness: device.settings.brightness,
+    targetTemperature: device.settings.targetTemperature,
+    targetHumidity: device.settings.targetHumidity,
+    position: device.settings.position,
+  }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setDraft({
+      power: device.settings.power,
+      brightness: device.settings.brightness,
+      targetTemperature: device.settings.targetTemperature,
+      targetHumidity: device.settings.targetHumidity,
+      position: device.settings.position,
+    });
+  }, [device]);
+
+  const settings = device.settings;
+  const isDirty =
+    draft.brightness !== settings.brightness ||
+    draft.targetTemperature !== settings.targetTemperature ||
+    draft.targetHumidity !== settings.targetHumidity ||
+    draft.position !== settings.position;
+
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const updates: DeviceSettingsUpdate = {};
+    if (draft.brightness !== settings.brightness && draft.brightness !== undefined) {
+      updates.brightness = draft.brightness;
+    }
+    if (
+      draft.targetTemperature !== settings.targetTemperature &&
+      draft.targetTemperature !== undefined
+    ) {
+      updates.targetTemperature = draft.targetTemperature;
+    }
+    if (
+      draft.targetHumidity !== settings.targetHumidity &&
+      draft.targetHumidity !== undefined
+    ) {
+      updates.targetHumidity = draft.targetHumidity;
+    }
+    if (draft.position !== settings.position && draft.position !== undefined) {
+      updates.position = draft.position;
+    }
+    if (Object.keys(updates).length === 0) return;
+
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(device.id, updates);
+    } catch (saveError) {
+      setError(getErrorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function togglePower() {
+    if (settings.power === undefined) return;
+
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(device.id, { power: !settings.power });
+    } catch (saveError) {
+      setError(getErrorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const setDraftValue = (key: keyof DeviceSettingsUpdate, value: number) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+
+  const hasControls =
+    settings.power !== undefined ||
+    settings.brightness !== undefined ||
+    settings.targetTemperature !== undefined ||
+    settings.targetHumidity !== undefined ||
+    settings.position !== undefined;
+
+  if (!hasControls) return null;
+
+  return (
+    <form className="device-controls" onSubmit={saveSettings}>
+      <p className="device-controls-heading">Controls</p>
+      {settings.power !== undefined && (
+        <div className="power-control">
+          <div>
+            <strong>Power</strong>
+            <span>{settings.power ? "Device is on" : "Device is off"}</span>
+          </div>
+          <button
+            aria-pressed={settings.power}
+            className={`power-toggle${settings.power ? " is-on" : ""}`}
+            disabled={saving}
+            onClick={togglePower}
+            type="button"
+          >
+            Turn {settings.power ? "off" : "on"}
+          </button>
+        </div>
+      )}
+      {settings.brightness !== undefined && (
+        <SettingSlider
+          formatValue={(value) => `${value}%`}
+          label="Light level"
+          max={100}
+          min={0}
+          onChange={(value) => setDraftValue("brightness", value)}
+          step={1}
+          disabled={saving}
+          value={draft.brightness ?? settings.brightness}
+        />
+      )}
+      {settings.targetTemperature !== undefined && (
+        <>
+          {settings.currentTemperature !== undefined && (
+            <p className="current-reading">
+              Current room temperature: {settings.currentTemperature.toFixed(1)}°C
+            </p>
+          )}
+          {settings.currentHumidity !== undefined && (
+            <p className="current-reading">
+              Current humidity: {settings.currentHumidity}%
+            </p>
+          )}
+          <SettingSlider
+            formatValue={(value) => `${value.toFixed(1)}°C`}
+            label="Target temperature"
+            max={30}
+            min={16}
+            onChange={(value) => setDraftValue("targetTemperature", value)}
+            step={0.5}
+            disabled={saving}
+            value={draft.targetTemperature ?? settings.targetTemperature}
+          />
+        </>
+      )}
+      {settings.targetHumidity !== undefined && (
+        <SettingSlider
+          formatValue={(value) => `${value}%`}
+          label="Target humidity"
+          max={70}
+          min={30}
+          onChange={(value) => setDraftValue("targetHumidity", value)}
+          step={1}
+          disabled={saving}
+          value={draft.targetHumidity ?? settings.targetHumidity}
+        />
+      )}
+      {settings.position !== undefined && (
+        <SettingSlider
+          formatValue={(value) => `${value}%`}
+          label="Blinds position"
+          max={100}
+          min={0}
+          onChange={(value) => setDraftValue("position", value)}
+          step={1}
+          disabled={saving}
+          value={draft.position ?? settings.position}
+        />
+      )}
+      {error && (
+        <p className="device-control-error" role="alert">
+          {error}
+        </p>
+      )}
+      {isDirty && (
+        <button className="primary-button device-save-button" disabled={saving} type="submit">
+          {saving ? "Saving…" : "Apply settings"}
+        </button>
+      )}
+    </form>
+  );
+}

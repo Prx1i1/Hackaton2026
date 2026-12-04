@@ -1,11 +1,13 @@
 use tauri::Manager;
 
+mod home;
 mod model;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(home::HomeState::default())
         .setup(|app| {
             let data_dir = app
                 .path()
@@ -16,6 +18,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            home::get_home_snapshot,
+            home::add_device,
+            home::set_device_settings,
+            home::set_ai_automation,
             model::record_action,
             model::predict_temperature,
             model::reset_room_dataset,

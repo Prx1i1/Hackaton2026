@@ -1,10 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Device, NewDevice, Room } from "../types";
-
-type HomeSnapshot = {
-  rooms: Room[];
-  devices: Device[];
-};
+import type {
+  Device,
+  DeviceSettings,
+  DeviceSettingsUpdate,
+  HomeSnapshot,
+  NewDevice,
+  Room,
+} from "../types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -28,7 +30,41 @@ function isDevice(value: unknown): value is Device {
     typeof value.name === "string" &&
     typeof value.type === "string" &&
     typeof value.roomId === "string" &&
-    (typeof value.status === "string" || typeof value.status === "boolean")
+    (typeof value.status === "string" || typeof value.status === "boolean") &&
+    isDeviceSettings(value.settings)
+  );
+}
+
+function isDeviceSettings(value: unknown): value is DeviceSettings {
+  if (!isRecord(value)) return false;
+  return (
+    (value.power === undefined || typeof value.power === "boolean") &&
+    (value.brightness === undefined ||
+      (typeof value.brightness === "number" &&
+        Number.isInteger(value.brightness) &&
+        value.brightness >= 0 &&
+        value.brightness <= 100)) &&
+    (value.targetTemperature === undefined ||
+      (typeof value.targetTemperature === "number" &&
+        value.targetTemperature >= 16 &&
+        value.targetTemperature <= 30)) &&
+    (value.targetHumidity === undefined ||
+      (typeof value.targetHumidity === "number" &&
+        Number.isInteger(value.targetHumidity) &&
+        value.targetHumidity >= 30 &&
+        value.targetHumidity <= 70)) &&
+    (value.position === undefined ||
+      (typeof value.position === "number" &&
+        Number.isInteger(value.position) &&
+        value.position >= 0 &&
+        value.position <= 100)) &&
+    (value.currentTemperature === undefined ||
+      typeof value.currentTemperature === "number") &&
+    (value.currentHumidity === undefined ||
+      (typeof value.currentHumidity === "number" &&
+        Number.isInteger(value.currentHumidity) &&
+        value.currentHumidity >= 0 &&
+        value.currentHumidity <= 100))
   );
 }
 
@@ -38,7 +74,8 @@ function isHomeSnapshot(value: unknown): value is HomeSnapshot {
     Array.isArray(value.rooms) &&
     value.rooms.every(isRoom) &&
     Array.isArray(value.devices) &&
-    value.devices.every(isDevice)
+    value.devices.every(isDevice) &&
+    typeof value.automationEnabled === "boolean"
   );
 }
 
@@ -62,6 +99,28 @@ export async function createDevice(input: NewDevice): Promise<Device> {
   const result: unknown = await invoke("add_device", { input });
   if (!isDevice(result)) {
     throw new Error("The Tauri add-device command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setDeviceSettings(
+  deviceId: string,
+  updates: DeviceSettingsUpdate,
+): Promise<Device> {
+  const result: unknown = await invoke("set_device_settings", {
+    deviceId,
+    updates,
+  });
+  if (!isDevice(result)) {
+    throw new Error("The Tauri device-settings command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setAiAutomation(enabled: boolean): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("set_ai_automation", { enabled });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri automation command returned an unexpected response.");
   }
   return result;
 }

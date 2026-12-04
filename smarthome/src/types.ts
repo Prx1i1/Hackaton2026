@@ -11,6 +11,28 @@ export type Device = {
   type: string;
   roomId: string;
   status: string | boolean;
+  settings: DeviceSettings;
+};
+
+export type DeviceSettings = {
+  power?: boolean;
+  brightness?: number;
+  targetTemperature?: number;
+  targetHumidity?: number;
+  position?: number;
+  currentTemperature?: number;
+  currentHumidity?: number;
+};
+
+export type DeviceSettingsUpdate = Pick<
+  DeviceSettings,
+  "power" | "brightness" | "targetTemperature" | "targetHumidity" | "position"
+>;
+
+export type HomeSnapshot = {
+  rooms: Room[];
+  devices: Device[];
+  automationEnabled: boolean;
 };
 
 export type NewDevice = {

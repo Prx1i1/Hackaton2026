@@ -1,17 +1,20 @@
 import { deviceIcon, isActive, statusLabel } from "../utils/devices";
 import { Dialog } from "./Dialog";
-import type { Device } from "../types";
+import { DeviceControls } from "./DeviceControls";
+import type { Device, DeviceSettingsUpdate } from "../types";
 
 type DeviceDetailsDialogProps = {
   device: Device;
   roomName: string;
   onClose: () => void;
+  onUpdate: (deviceId: string, updates: DeviceSettingsUpdate) => Promise<void>;
 };
 
 export function DeviceDetailsDialog({
   device,
   roomName,
   onClose,
+  onUpdate,
 }: DeviceDetailsDialogProps) {
   return (
     <Dialog onClose={onClose} title={device.name}>
@@ -36,6 +39,7 @@ export function DeviceDetailsDialog({
           <dd>{device.type}</dd>
         </div>
       </dl>
+      <DeviceControls device={device} onSave={onUpdate} />
     </Dialog>
   );
 }

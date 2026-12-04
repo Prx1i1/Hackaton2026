@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AddDeviceDialog } from "./components/AddDeviceDialog";
+import { AiAutomationToggle } from "./components/AiAutomationToggle";
 import { DeviceDetailsDialog } from "./components/DeviceDetailsDialog";
 import { RoomCard } from "./components/RoomCard";
 import { SettingsMenu } from "./components/SettingsMenu";
@@ -10,13 +11,28 @@ import { isActive } from "./utils/devices";
 import "./App.css";
 
 function App() {
-  const { rooms, devices, loading, error, retry, addDevice } = useHomeData();
+  const {
+    rooms,
+    devices,
+    loading,
+    error,
+    retry,
+    addDevice,
+    updateDeviceSettings,
+    automationEnabled,
+    automationPending,
+    automationError,
+    changeAutomation,
+  } = useHomeData();
   const { appearance, setAppearance, nativeThemeError } = useAppearance();
   const [addingDevice, setAddingDevice] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
 
   const activeDevices = devices.filter((device) => isActive(device.status)).length;
   const devicesById = new Map(devices.map((device) => [device.id, device]));
+  const currentSelectedDevice = selectedDevice
+    ? devicesById.get(selectedDevice.id) ?? selectedDevice
+    : null;
 
   return (
     <div className="app-shell">
@@ -33,6 +49,12 @@ function App() {
             <span className="connection-dot" />
             {loading ? "Connecting" : error ? "Connection issue" : "Connected"}
           </span>
+          <AiAutomationToggle
+            enabled={automationEnabled}
+            error={automationError}
+            onChange={changeAutomation}
+            pending={loading || automationPending}
+          />
           <SettingsMenu
             appearance={appearance}
             nativeThemeError={nativeThemeError}
@@ -176,12 +198,16 @@ function App() {
           rooms={rooms}
         />
       )}
-      {selectedDevice && (
+      {currentSelectedDevice && (
         <DeviceDetailsDialog
-          device={selectedDevice}
+          device={currentSelectedDevice}
           onClose={() => setSelectedDevice(null)}
+          onUpdate={async (deviceId, updates) => {
+            const updatedDevice = await updateDeviceSettings(deviceId, updates);
+            setSelectedDevice(updatedDevice);
+          }}
           roomName={
-            rooms.find((room) => room.id === selectedDevice.roomId)?.name ??
+            rooms.find((room) => room.id === currentSelectedDevice.roomId)?.name ??
             "Unknown room"
           }
         />

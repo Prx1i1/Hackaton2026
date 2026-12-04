@@ -8,7 +8,15 @@ type AddDeviceDialogProps = {
   onCreate: (device: NewDevice) => Promise<void>;
 };
 
-const DEVICE_TYPES = ["light", "switch", "thermostat", "sensor", "speaker", "lock"];
+const DEVICE_TYPES = [
+  "light",
+  "switch",
+  "thermostat",
+  "humidifier",
+  "blinds",
+  "speaker",
+  "lock",
+];
 
 export function AddDeviceDialog({
   rooms,
