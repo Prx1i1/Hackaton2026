@@ -27,7 +27,7 @@ export type DeviceSettings = {
 export type DeviceSettingsUpdate = Pick<
   DeviceSettings,
   "power" | "brightness" | "targetTemperature" | "targetHumidity" | "position"
->;
+> & { roomId?: string };
 
 export type HomeSnapshot = {
   rooms: Room[];

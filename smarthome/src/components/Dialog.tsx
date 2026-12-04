@@ -5,9 +5,15 @@ type DialogProps = {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  panelClassName?: string;
 };
 
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  panelClassName = "",
+}: DialogProps) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
@@ -27,7 +33,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
       <section
         aria-labelledby="dialog-title"
         aria-modal="true"
-        className="dialog-panel"
+        className={`dialog-panel ${panelClassName}`}
         role="dialog"
       >
         <div className="dialog-heading">

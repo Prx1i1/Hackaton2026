@@ -115,6 +115,22 @@ a {
   box-shadow: 0 0 0 3px #faeeeb;
 }
 
+.sync-warning {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 11px 14px;
+  border: 1px solid #f0d9d3;
+  border-radius: 10px;
+  color: #88564b;
+  background: #fffaf8;
+  font-size: 11px;
+}
+
+.sync-warning span + span {
+  color: #a16f64;
+}
+
 .dashboard {
   width: min(1120px, calc(100% - 56px));
   margin: 0 auto;
@@ -724,6 +740,16 @@ h1 {
   border-color: #334138;
   color: #c0cdc1;
   background: #202a24;
+}
+
+:root[data-theme="dark"] .sync-warning {
+  border-color: #5a3d37;
+  color: #e4b7aa;
+  background: #302421;
+}
+
+:root[data-theme="dark"] .sync-warning span + span {
+  color: #c69286;
 }
 
 :root[data-theme="dark"] .welcome {

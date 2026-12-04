@@ -68,14 +68,30 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setDraft({
-      power: device.settings.power,
-      brightness: device.settings.brightness,
-      targetTemperature: device.settings.targetTemperature,
-      targetHumidity: device.settings.targetHumidity,
-      position: device.settings.position,
+    setDraft((current) => {
+      const hasUnsavedChanges =
+        current.brightness !== device.settings.brightness ||
+        current.targetTemperature !== device.settings.targetTemperature ||
+        current.targetHumidity !== device.settings.targetHumidity ||
+        current.position !== device.settings.position;
+      if (hasUnsavedChanges) return current;
+
+      return {
+        power: device.settings.power,
+        brightness: device.settings.brightness,
+        targetTemperature: device.settings.targetTemperature,
+        targetHumidity: device.settings.targetHumidity,
+        position: device.settings.position,
+      };
     });
-  }, [device]);
+  }, [
+    device.id,
+    device.settings.power,
+    device.settings.brightness,
+    device.settings.targetTemperature,
+    device.settings.targetHumidity,
+    device.settings.position,
+  ]);
 
   const settings = device.settings;
   const isDirty =

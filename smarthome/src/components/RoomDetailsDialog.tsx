@@ -1,0 +1,106 @@
+import { Dialog } from "./Dialog";
+import { DeviceControls } from "./DeviceControls";
+import { DeviceTransferControl } from "./DeviceTransferControl";
+import type { Device, DeviceSettingsUpdate, Room } from "../types";
+import { deviceIcon, isActive, roomIcon, statusLabel } from "../utils/devices";
+
+type RoomDetailsDialogProps = {
+  room: Room;
+  devices: Device[];
+  rooms: Room[];
+  onClose: () => void;
+  onUpdateDevice: (
+    deviceId: string,
+    updates: DeviceSettingsUpdate,
+  ) => Promise<void>;
+  onMoveDevice: (deviceId: string, roomId: string) => Promise<void>;
+};
+
+export function RoomDetailsDialog({
+  room,
+  devices,
+  rooms,
+  onClose,
+  onUpdateDevice,
+  onMoveDevice,
+}: RoomDetailsDialogProps) {
+  const activeCount = devices.filter((device) => isActive(device.status)).length;
+  const thermostat = devices.find(
+    (device) => device.settings.currentTemperature !== undefined,
+  );
+
+  return (
+    <Dialog
+      onClose={onClose}
+      panelClassName="room-dialog-panel"
+      title={room.name}
+    >
+      <div className="room-dialog-summary">
+        <span className="room-icon room-dialog-icon" aria-hidden="true">
+          {roomIcon(room)}
+        </span>
+        <div className="room-summary-stat">
+          <span>Appliances</span>
+          <strong>{devices.length}</strong>
+        </div>
+        <div className="room-summary-stat">
+          <span>Active</span>
+          <strong>{activeCount}</strong>
+        </div>
+        {thermostat?.settings.currentTemperature !== undefined && (
+          <div className="room-summary-stat">
+            <span>Room temperature</span>
+            <strong>
+              {thermostat.settings.currentTemperature.toFixed(1)}°C
+            </strong>
+          </div>
+        )}
+        {thermostat?.settings.currentHumidity !== undefined && (
+          <div className="room-summary-stat">
+            <span>Humidity</span>
+            <strong>{thermostat.settings.currentHumidity}%</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="room-appliance-heading">
+        <h3>Appliances</h3>
+        <span>Controls update the mock home immediately</span>
+      </div>
+      {devices.length === 0 ? (
+        <div className="room-empty-state">
+          <strong>This room is empty</strong>
+          <p>Add a device and choose this room to see it here.</p>
+        </div>
+      ) : (
+        <div className="room-appliance-grid">
+          {devices.map((device) => (
+            <article className="room-appliance-card" key={device.id}>
+              <div className="appliance-heading">
+                <span className="device-details-icon" aria-hidden="true">
+                  {deviceIcon(device.type)}
+                </span>
+                <div>
+                  <h4>{device.name}</h4>
+                  <span>{device.type}</span>
+                </div>
+                <span
+                  className={`device-details-status${isActive(device.status) ? " is-active" : ""}`}
+                >
+                  <span />
+                  {statusLabel(device.status)}
+                </span>
+              </div>
+              <DeviceControls device={device} onSave={onUpdateDevice} />
+              <DeviceTransferControl
+                device={device}
+                onMove={onMoveDevice}
+                rooms={rooms}
+              />
+            </article>
+          ))}
+        </div>
+      )}
+    </Dialog>
+  );
+}

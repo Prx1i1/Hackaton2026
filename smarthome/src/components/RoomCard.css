@@ -1,25 +1,31 @@
-.device-row {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  text-align: left;
+.room-card-open {
   cursor: pointer;
 }
 
-.device-row:hover .device-name,
-.device-row:focus-visible .device-name {
+.room-card-open:focus-visible {
+  border-radius: 10px;
+  outline: 3px solid #91ad84;
+  outline-offset: 6px;
+}
+
+.room-card-open::after {
+  display: block;
+  margin-top: 13px;
+  color: #66836b;
+  content: "Open room →";
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.room-card-open:hover .device-name {
   color: #345b49;
 }
 
-.device-row:focus-visible {
-  border-radius: 6px;
-  outline: 2px solid #9db98a;
-  outline-offset: 2px;
+.room-card-open:hover::after {
+  color: #345b49;
 }
 
-:root[data-theme="dark"] .device-row:hover .device-name,
-:root[data-theme="dark"] .device-row:focus-visible .device-name {
+:root[data-theme="dark"] .room-card-open::after,
+:root[data-theme="dark"] .room-card-open:hover .device-name {
   color: #b7d1a2;
 }

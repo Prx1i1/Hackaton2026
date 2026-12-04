@@ -22,6 +22,178 @@
   animation: dialog-appear 150ms ease-out;
 }
 
+.room-dialog-panel {
+  width: min(100%, 900px);
+}
+
+.room-dialog-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #e8ece6;
+  border-radius: 13px;
+  background: #fafbf9;
+}
+
+.room-dialog-icon {
+  margin-right: 4px;
+}
+
+.room-summary-stat {
+  min-width: 90px;
+  display: grid;
+  gap: 3px;
+  padding: 0 10px;
+  border-left: 1px solid #e4e9e2;
+}
+
+.room-summary-stat span {
+  color: #859087;
+  font-size: 10px;
+}
+
+.room-summary-stat strong {
+  color: #344239;
+  font-size: 15px;
+}
+
+.room-appliance-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 12px;
+}
+
+.room-appliance-heading h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.room-appliance-heading > span {
+  color: #879188;
+  font-size: 10px;
+}
+
+.room-appliance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+}
+
+.room-appliance-card {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e8ece6;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.appliance-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.appliance-heading .device-details-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  font-size: 21px;
+}
+
+.appliance-heading > div {
+  min-width: 0;
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+
+.appliance-heading h4 {
+  overflow: hidden;
+  margin: 0;
+  color: #344239;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appliance-heading > div > span {
+  color: #879188;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.room-empty-state {
+  padding: 25px;
+  border: 1px dashed #dfe5dc;
+  border-radius: 13px;
+  color: #526055;
+  text-align: center;
+}
+
+.room-empty-state p {
+  margin: 5px 0 0;
+  color: #879188;
+  font-size: 12px;
+}
+
+.device-transfer {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0eb;
+}
+
+.transfer-open-button {
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dfe7dc;
+  border-radius: 8px;
+  color: #42644b;
+  background: #f7faf5;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.transfer-open-button:hover {
+  border-color: #9db898;
+  background: #eef5eb;
+}
+
+.transfer-form {
+  display: grid;
+  gap: 10px;
+}
+
+.transfer-form label {
+  display: grid;
+  gap: 6px;
+  color: #59665d;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.transfer-form select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #dfe5dc;
+  border-radius: 8px;
+  color: #28332b;
+  background: #fff;
+  font: inherit;
+}
+
+.transfer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .dialog-heading {
   display: flex;
   align-items: center;
@@ -133,13 +305,6 @@
   font-size: 12px;
 }
 
-.device-details {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 3px 0 22px;
-}
-
 .device-details-icon {
   width: 58px;
   height: 58px;
@@ -177,33 +342,6 @@
 
 .device-details-status.is-active > span {
   background: #72a275;
-}
-
-.device-properties {
-  display: grid;
-  gap: 0;
-  margin: 0;
-  border-top: 1px solid #edf0eb;
-}
-
-.device-properties > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 13px 0;
-  border-bottom: 1px solid #edf0eb;
-  font-size: 12px;
-}
-
-.device-properties dt {
-  color: #89938b;
-}
-
-.device-properties dd {
-  margin: 0;
-  color: #37433a;
-  font-weight: 600;
-  text-transform: capitalize;
 }
 
 .device-controls {
@@ -301,6 +439,14 @@
   cursor: pointer;
 }
 
+.setting-slider input:focus-visible,
+.power-toggle:focus-visible,
+.transfer-open-button:focus-visible,
+.transfer-form select:focus-visible {
+  outline: 3px solid #9db98a;
+  outline-offset: 3px;
+}
+
 .setting-slider-range {
   color: #9aa39b;
   font-size: 9px;
@@ -339,6 +485,61 @@
   background: #202a24;
 }
 
+:root[data-theme="dark"] .room-dialog-summary,
+:root[data-theme="dark"] .room-appliance-card {
+  border-color: #364239;
+  background: #1a241e;
+}
+
+:root[data-theme="dark"] .room-summary-stat {
+  border-color: #364239;
+}
+
+:root[data-theme="dark"] .room-summary-stat span,
+:root[data-theme="dark"] .room-appliance-heading > span,
+:root[data-theme="dark"] .appliance-heading > div > span {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .room-summary-stat strong,
+:root[data-theme="dark"] .appliance-heading h4 {
+  color: #dce5dc;
+}
+
+:root[data-theme="dark"] .room-empty-state {
+  border-color: #3d4a40;
+  color: #dce5dc;
+}
+
+:root[data-theme="dark"] .room-empty-state p {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .device-transfer {
+  border-color: #364239;
+}
+
+:root[data-theme="dark"] .transfer-open-button {
+  border-color: #3d4a40;
+  color: #c5d6c3;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .transfer-open-button:hover {
+  border-color: #60765d;
+  background: #2d3b30;
+}
+
+:root[data-theme="dark"] .transfer-form label {
+  color: #c1ccc3;
+}
+
+:root[data-theme="dark"] .transfer-form select {
+  border-color: #3d4a40;
+  color: #e4ebe4;
+  background: #18211b;
+}
+
 :root[data-theme="dark"] .dialog-close {
   color: #bdc8be;
   background: #2b382f;
@@ -375,19 +576,6 @@
 :root[data-theme="dark"] .device-details-icon {
   color: #c2d5b6;
   background: #2d3b2e;
-}
-
-:root[data-theme="dark"] .device-properties,
-:root[data-theme="dark"] .device-properties > div {
-  border-color: #364239;
-}
-
-:root[data-theme="dark"] .device-properties dt {
-  color: #a0ada3;
-}
-
-:root[data-theme="dark"] .device-properties dd {
-  color: #e0e8e1;
 }
 
 :root[data-theme="dark"] .device-controls-heading {

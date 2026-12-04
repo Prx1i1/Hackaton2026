@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::State;
 
@@ -45,6 +46,7 @@ pub struct DeviceSettings {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceSettingsUpdate {
+    pub room_id: Option<String>,
     pub power: Option<bool>,
     pub brightness: Option<u8>,
     pub target_temperature: Option<f32>,
@@ -203,9 +205,118 @@ impl HomeData {
             updated.settings.position = Some(position);
         }
 
+        if let Some(room_id) = updates.room_id {
+            if !self.rooms.iter().any(|room| room.id == room_id) {
+                return Err("The selected room does not exist.".into());
+            }
+            updated.room_id = room_id;
+        }
+
         updated.status = device_status(&updated.settings);
         Ok((index, updated, training_example))
     }
+
+    fn commit_device_update(&mut self, index: usize, updated: Device) {
+        let current = &self.devices[index];
+        if current.room_id != updated.room_id {
+            let device_id = current.id.clone();
+            let previous_room_id = current.room_id.clone();
+            if let Some(room) = self
+                .rooms
+                .iter_mut()
+                .find(|room| room.id == previous_room_id)
+            {
+                room.device_ids.retain(|id| id != &device_id);
+            }
+            if let Some(room) = self
+                .rooms
+                .iter_mut()
+                .find(|room| room.id == updated.room_id)
+            {
+                if !room.device_ids.contains(&device_id) {
+                    room.device_ids.push(device_id);
+                }
+            }
+        }
+        self.devices[index] = updated;
+    }
+
+    fn advance_simulation(&mut self) {
+        let humidity_targets: HashMap<String, f32> = self
+            .devices
+            .iter()
+            .filter(|device| device.settings.power == Some(true))
+            .filter_map(|device| {
+                device
+                    .settings
+                    .target_humidity
+                    .map(|humidity| (device.room_id.clone(), f32::from(humidity)))
+            })
+            .collect();
+
+        for device in &mut self.devices {
+            if device.settings.target_temperature.is_none() {
+                continue;
+            }
+
+            let target_temperature = if device.settings.power == Some(true) {
+                device.settings.target_temperature.unwrap_or(20.0)
+            } else {
+                20.0
+            };
+            if let Some(current_temperature) = device.settings.current_temperature.as_mut() {
+                *current_temperature = move_toward(*current_temperature, target_temperature, 0.3);
+            }
+
+            let target_humidity = humidity_targets
+                .get(&device.room_id)
+                .copied()
+                .unwrap_or(45.0);
+            if let Some(current_humidity) = device.settings.current_humidity.as_mut() {
+                *current_humidity =
+                    move_toward(f32::from(*current_humidity), target_humidity, 1.0).round() as u8;
+            }
+        }
+    }
+
+    fn apply_temperature_predictions(&mut self) -> Result<(), String> {
+        let mut predictions = Vec::new();
+        for device in &self.devices {
+            if device.settings.target_temperature.is_none() || device.settings.power != Some(true) {
+                continue;
+            }
+            let temperature = device
+                .settings
+                .current_temperature
+                .ok_or_else(|| "Current temperature reading is unavailable.".to_string())?;
+            let humidity = device
+                .settings
+                .current_humidity
+                .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
+            let prediction = crate::model::predict_temperature(
+                device.room_id.clone(),
+                f64::from(temperature),
+                f64::from(humidity),
+            )?;
+            if !prediction.is_finite() {
+                return Err("The AI returned an invalid temperature prediction.".into());
+            }
+            let safe_prediction = (prediction.clamp(16.0, 30.0) * 2.0).round() / 2.0;
+            predictions.push((device.id.clone(), safe_prediction as f32));
+        }
+
+        for (device_id, prediction) in predictions {
+            if let Some(device) = self.devices.iter_mut().find(|item| item.id == device_id) {
+                device.settings.target_temperature = Some(prediction);
+                device.status = device_status(&device.settings);
+            }
+        }
+        Ok(())
+    }
+}
+
+fn move_toward(current: f32, target: f32, max_step: f32) -> f32 {
+    current + (target - current).clamp(-max_step, max_step)
 }
 
 fn default_settings(device_type: &str) -> DeviceSettings {
@@ -411,10 +522,14 @@ fn seed_home() -> HomeData {
 
 #[tauri::command]
 pub fn get_home_snapshot(state: State<'_, HomeState>) -> Result<HomeSnapshot, String> {
-    let data = state
+    let mut data = state
         .data
         .lock()
         .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
+    data.advance_simulation();
+    if data.automation_enabled {
+        data.apply_temperature_predictions()?;
+    }
 
     Ok(HomeSnapshot {
         rooms: data.rooms.clone(),
@@ -453,7 +568,7 @@ pub fn set_device_settings(
         )?;
     }
 
-    data.devices[index] = updated.clone();
+    data.commit_device_update(index, updated.clone());
     Ok(updated)
 }
 
@@ -468,37 +583,7 @@ pub fn set_ai_automation(
         .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
 
     if enabled {
-        let mut predictions = Vec::new();
-        for device in &data.devices {
-            if device.settings.target_temperature.is_none() {
-                continue;
-            }
-            let temperature = device
-                .settings
-                .current_temperature
-                .ok_or_else(|| "Current temperature reading is unavailable.".to_string())?;
-            let humidity = device
-                .settings
-                .current_humidity
-                .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
-            let prediction = crate::model::predict_temperature(
-                device.room_id.clone(),
-                f64::from(temperature),
-                f64::from(humidity),
-            )?;
-            if !prediction.is_finite() {
-                return Err("The AI returned an invalid temperature prediction.".into());
-            }
-            let safe_prediction = (prediction.clamp(16.0, 30.0) * 2.0).round() / 2.0;
-            predictions.push((device.id.clone(), safe_prediction as f32));
-        }
-
-        for (device_id, prediction) in predictions {
-            if let Some(device) = data.devices.iter_mut().find(|item| item.id == device_id) {
-                device.settings.target_temperature = Some(prediction);
-                device.status = device_status(&device.settings);
-            }
-        }
+        data.apply_temperature_predictions()?;
     }
 
     data.automation_enabled = enabled;
@@ -555,6 +640,72 @@ mod tests {
 
         assert!(result.is_err());
         assert_eq!(home.devices.len(), 9);
+    }
+
+    #[test]
+    fn moving_device_updates_both_room_membership_lists() {
+        let mut home = seed_home();
+        let (index, device, _) = home
+            .prepare_device_update(
+                "device-1",
+                DeviceSettingsUpdate {
+                    room_id: Some("bedroom".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        home.commit_device_update(index, device);
+
+        assert!(!home.rooms[0].device_ids.iter().any(|id| id == "device-1"));
+        assert!(home.rooms[2].device_ids.iter().any(|id| id == "device-1"));
+        assert_eq!(home.devices[0].room_id, "bedroom");
+    }
+
+    #[test]
+    fn moving_device_to_unknown_room_does_not_change_membership() {
+        let home = seed_home();
+        let result = home.prepare_device_update(
+            "device-1",
+            DeviceSettingsUpdate {
+                room_id: Some("missing-room".into()),
+                ..Default::default()
+            },
+        );
+
+        assert!(result.is_err());
+        assert!(home.rooms[0].device_ids.iter().any(|id| id == "device-1"));
+        assert_eq!(home.devices[0].room_id, "living-room");
+    }
+
+    #[test]
+    fn simulation_moves_temperature_and_humidity_toward_targets() {
+        let mut home = seed_home();
+        let humidifier = home
+            .devices
+            .iter_mut()
+            .find(|device| device.id == "device-9")
+            .unwrap();
+        humidifier.settings.power = Some(true);
+        humidifier.settings.target_humidity = Some(52);
+
+        home.advance_simulation();
+
+        let living_room = home
+            .devices
+            .iter()
+            .find(|device| device.id == "device-2")
+            .unwrap();
+        assert_eq!(living_room.settings.current_temperature, Some(20.8));
+        assert_eq!(living_room.settings.current_humidity, Some(47));
+
+        let bedroom = home
+            .devices
+            .iter()
+            .find(|device| device.id == "device-6")
+            .unwrap();
+        assert_eq!(bedroom.settings.current_temperature, Some(18.8));
+        assert_eq!(bedroom.settings.current_humidity, Some(60));
     }
 
     #[test]

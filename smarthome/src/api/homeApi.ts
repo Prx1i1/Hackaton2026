@@ -117,6 +117,13 @@ export async function setDeviceSettings(
   return result;
 }
 
+export async function transferDeviceToRoom(
+  deviceId: string,
+  roomId: string,
+): Promise<Device> {
+  return setDeviceSettings(deviceId, { roomId });
+}
+
 export async function setAiAutomation(enabled: boolean): Promise<HomeSnapshot> {
   const result: unknown = await invoke("set_ai_automation", { enabled });
   if (!isHomeSnapshot(result)) {

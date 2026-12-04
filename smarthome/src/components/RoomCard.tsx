@@ -5,14 +5,26 @@ import "./RoomCard.css";
 type RoomCardProps = {
   room: Room;
   devices: Device[];
-  onSelectDevice: (device: Device) => void;
+  onSelectRoom: (room: Room) => void;
 };
 
-export function RoomCard({ room, devices, onSelectDevice }: RoomCardProps) {
+export function RoomCard({ room, devices, onSelectRoom }: RoomCardProps) {
   const activeCount = devices.filter((device) => isActive(device.status)).length;
 
   return (
-    <article className="room-card">
+    <article
+      aria-label={`Open ${room.name} room and its devices`}
+      className="room-card room-card-open"
+      onClick={() => onSelectRoom(room)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelectRoom(room);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+    >
       <div className="room-card-top">
         <span className="room-icon" aria-hidden="true">
           {roomIcon(room)}
@@ -27,13 +39,7 @@ export function RoomCard({ room, devices, onSelectDevice }: RoomCardProps) {
       </p>
       <div className="device-list">
         {devices.map((device) => (
-          <button
-            aria-label={`View ${device.name} details`}
-            className="device-row"
-            key={device.id}
-            onClick={() => onSelectDevice(device)}
-            type="button"
-          >
+          <div className="device-row" key={device.id}>
             <span className="device-icon" aria-hidden="true">
               {deviceIcon(device.type)}
             </span>
@@ -43,7 +49,7 @@ export function RoomCard({ room, devices, onSelectDevice }: RoomCardProps) {
             >
               {statusLabel(device.status)}
             </span>
-          </button>
+          </div>
         ))}
         {devices.length === 0 && (
           <p className="no-devices">No devices in this room</p>
