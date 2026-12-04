@@ -1,12 +1,12 @@
-mod model;
 use tauri::Manager;
+
+mod model;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            // Użyj katalogu danych aplikacji do przechowywania danych treningowych
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -18,6 +18,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             model::record_action,
             model::predict_temperature,
+            model::reset_room_dataset,
+            model::reset_all_datasets,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

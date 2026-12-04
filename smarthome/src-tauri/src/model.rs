@@ -10,50 +10,91 @@ use rill_ml::{
     OnlineRegressor,
 };
 
-// ========== Definicja cech (późniejsze dodanie parametrów wystarczy rozszerzyć tutaj) ==========
-// Kolejność musi być ściśle zsynchronizowana z FEATURE_COUNT i wektorem cech
-const FEATURE_COUNT: usize = 2; // 0: bieżąca temperatura, 1: bieżąca wilgotność; później można dodać temperaturę zewnętrzną, porę dnia itp.
+const FEATURE_COUNT: usize = 2;
 
 fn build_features(temp: f64, humidity: f64) -> Vec<f64> {
     vec![temp, humidity]
-    // Po dodaniu parametrów zmień na: vec![temp, humidity, outdoor_temp, hour, ...]
 }
 
-// ========== Pojedynczy punkt danych ==========
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Sample {
     features: Vec<f64>,
-    target: f64, // temperatura ustawiona przez użytkownika
+    target: f64,
+}
+
+// ========== Bazowy zbiór danych dla jednego pomieszczenia ==========
+// Format: (temperatura bieżąca, wilgotność, temperatura ustawiona przez użytkownika)
+// Obejmuje typowe scenariusze: użytkownik podnosi temperaturę, gdy jest zimno; obniża, gdy jest gorąco;
+// przy wysokiej wilgotności preferuje nieco niższą temperaturę itp.
+const BASE_DATASET: &[(f64, f64, f64)] = &[
+    (18.0, 40.0, 22.0),
+    (18.0, 55.0, 22.5),
+    (19.0, 45.0, 22.0),
+    (19.5, 60.0, 22.0),
+    (20.0, 50.0, 22.0),
+    (20.0, 65.0, 21.5),
+    (20.5, 55.0, 21.5),
+    (21.0, 45.0, 21.5),
+    (21.0, 60.0, 21.0),
+    (21.5, 50.0, 21.5),
+    (22.0, 40.0, 22.0),
+    (22.0, 55.0, 22.0),
+    (22.0, 70.0, 21.0),
+    (22.5, 50.0, 22.5),
+    (23.0, 45.0, 22.5),
+    (23.0, 60.0, 22.0),
+    (23.5, 55.0, 22.5),
+    (24.0, 50.0, 23.0),
+    (24.0, 65.0, 22.5),
+    (24.5, 55.0, 23.0),
+    (25.0, 45.0, 23.5),
+    (25.0, 60.0, 23.0),
+    (26.0, 50.0, 24.0),
+    (26.0, 70.0, 23.5),
+    (27.0, 55.0, 24.5),
+];
+
+fn base_samples() -> Vec<Sample> {
+    BASE_DATASET
+        .iter()
+        .map(|&(t, h, set)| Sample {
+            features: build_features(t, h),
+            target: set,
+        })
+        .collect()
 }
 
 // ========== Model pojedynczego pomieszczenia ==========
 struct RoomModel {
     pipeline: RegressionPipeline<StandardScaler, LinearRegression>,
-    samples: Vec<Sample>, // surowe dane, do późniejszego ponownego trenowania lub audytu
+    samples: Vec<Sample>,
 }
 
 impl RoomModel {
     fn new() -> Self {
-    let scaler = StandardScaler::new(FEATURE_COUNT).unwrap();
-
-    // Poprawiono: najpierw default, potem zmiana pól
-    let mut sgd = SgdConfig::default();
-    sgd.learning_rate = 0.01;
-    sgd.l2 = 0.0;
-
-    let optimizer = Optimizer::sgd(FEATURE_COUNT, sgd).unwrap();
-
-    // Poprawiono: to samo dotyczy LinearRegressionConfig
-    let mut lr_config = LinearRegressionConfig::default();
-    lr_config.optimizer = optimizer;
-
-    let regression = LinearRegression::new(FEATURE_COUNT, lr_config).unwrap();
-    let pipeline = RegressionPipeline::new(scaler, regression).unwrap();
-
-    RoomModel {
-        pipeline,
-        samples: Vec::new(),
+        let scaler = StandardScaler::new(FEATURE_COUNT).unwrap();
+        let mut sgd = SgdConfig::default();
+        sgd.learning_rate = 0.01;
+        sgd.l2 = 0.0;
+        let optimizer = Optimizer::sgd(FEATURE_COUNT, sgd).unwrap();
+        let mut lr_config = LinearRegressionConfig::default();
+        lr_config.optimizer = optimizer;
+        let regression = LinearRegression::new(FEATURE_COUNT, lr_config).unwrap();
+        let pipeline = RegressionPipeline::new(scaler, regression).unwrap();
+        RoomModel {
+            pipeline,
+            samples: Vec::new(),
         }
+    }
+
+    /// Odtworzenie modelu z podanego zestawu próbek (używane przy inicjalizacji i resecie)
+    fn from_samples(samples: Vec<Sample>) -> Self {
+        let mut room = RoomModel::new();
+        for s in &samples {
+            let _ = room.pipeline.learn(&s.features, s.target);
+        }
+        room.samples = samples;
+        room
     }
 
     fn learn(&mut self, features: &[f64], target: f64) -> Result<(), String> {
@@ -77,20 +118,22 @@ impl RoomModel {
 pub struct ModelManager {
     rooms: HashMap<String, RoomModel>,
     data_path: PathBuf,
+    base_room_id: String,
 }
 
 impl ModelManager {
     pub fn new(data_dir: PathBuf) -> Self {
         let data_path = data_dir.join("room_training_data.json");
+        let base_room_id = "default".to_string();
         let mut manager = ModelManager {
             rooms: HashMap::new(),
             data_path,
+            base_room_id,
         };
         manager.load_from_disk();
         manager
     }
 
-    /// Rejestracja nowej akcji użytkownika (automatyczne utworzenie pomieszczenia przy pierwszym wystąpieniu)
     pub fn record_user_action(
         &mut self,
         room_id: &str,
@@ -102,13 +145,12 @@ impl ModelManager {
         let room = self
             .rooms
             .entry(room_id.to_string())
-            .or_insert_with(RoomModel::new);
+            .or_insert_with(|| RoomModel::from_samples(base_samples()));
         room.learn(&features, user_setpoint)?;
         self.save_to_disk();
         Ok(())
     }
 
-    /// Automatyczne przewidywanie temperatury dla określonego pomieszczenia (z niewielkim wpływem innych pomieszczeń)
     pub fn predict_setpoint(
         &self,
         room_id: &str,
@@ -117,11 +159,9 @@ impl ModelManager {
     ) -> Result<f64, String> {
         let features = build_features(temp, humidity);
 
-        // 1. Własne przewidywanie bieżącego pomieszczenia
         let own = match self.rooms.get(room_id) {
             Some(room) if !room.samples.is_empty() => room.predict_raw(&features)?,
             _ => {
-                // Brak danych w tym pomieszczeniu: użyj średniej z innych pomieszczeń jako wartości początkowej
                 let others: Vec<f64> = self
                     .rooms
                     .iter()
@@ -135,13 +175,12 @@ impl ModelManager {
                     })
                     .collect();
                 if others.is_empty() {
-                    return Ok(temp); // Całkowity brak danych: utrzymaj bieżącą temperaturę
+                    return Ok(temp);
                 }
                 others.iter().sum::<f64>() / others.len() as f64
             }
         };
 
-        // 2. Przewidywania z innych pomieszczeń jako słabe wcześniejsze (waga 0.15)
         let mut prior_sum = 0.0;
         let mut prior_count = 0usize;
         for (id, room) in &self.rooms {
@@ -164,7 +203,26 @@ impl ModelManager {
         Ok(final_pred)
     }
 
-    /// Zapis do pliku (JSON zawierający surowe dane wszystkich pomieszczeń)
+    /// Reset bieżącego zbioru danych do stanu bazowego (zachowuje tylko wbudowane próbki)
+    pub fn reset_to_base(&mut self, room_id: Option<&str>) -> Result<(), String> {
+        let target = room_id.unwrap_or(&self.base_room_id).to_string();
+        let room = RoomModel::from_samples(base_samples());
+        self.rooms.insert(target, room);
+        self.save_to_disk();
+        Ok(())
+    }
+
+    /// Reset wszystkich pomieszczeń do stanu bazowego
+    pub fn reset_all_to_base(&mut self) -> Result<(), String> {
+        self.rooms.clear();
+        self.rooms.insert(
+            self.base_room_id.clone(),
+            RoomModel::from_samples(base_samples()),
+        );
+        self.save_to_disk();
+        Ok(())
+    }
+
     fn save_to_disk(&self) {
         let mut all_data: HashMap<String, Vec<Sample>> = HashMap::new();
         for (id, room) in &self.rooms {
@@ -177,29 +235,47 @@ impl ModelManager {
         }
     }
 
-    /// Wczytanie z pliku przy starcie i odtworzenie stanu modeli wszystkich pomieszczeń
     fn load_from_disk(&mut self) {
+        // Jeśli plik nie istnieje, zainicjalizuj domyślne pomieszczenie danymi bazowymi
         let content = match fs::read_to_string(&self.data_path) {
             Ok(c) => c,
-            Err(_) => return,
+            Err(_) => {
+                self.rooms.insert(
+                    self.base_room_id.clone(),
+                    RoomModel::from_samples(base_samples()),
+                );
+                self.save_to_disk();
+                return;
+            }
         };
+
         let all_data: HashMap<String, Vec<Sample>> = match serde_json::from_str(&content) {
             Ok(d) => d,
-            Err(_) => return,
+            Err(_) => {
+                self.rooms.insert(
+                    self.base_room_id.clone(),
+                    RoomModel::from_samples(base_samples()),
+                );
+                return;
+            }
         };
 
         for (room_id, samples) in all_data {
-            let mut room = RoomModel::new();
-            for sample in &samples {
-                let _ = room.pipeline.learn(&sample.features, sample.target);
-            }
-            room.samples = samples;
+            let room = RoomModel::from_samples(samples);
             self.rooms.insert(room_id, room);
+        }
+
+        // Upewnij się, że domyślne pomieszczenie istnieje
+        if !self.rooms.contains_key(&self.base_room_id) {
+            self.rooms.insert(
+                self.base_room_id.clone(),
+                RoomModel::from_samples(base_samples()),
+            );
         }
     }
 }
 
-// ========== Globalna instancja współdzielona z Tauri ==========
+// ========== Globalna instancja ==========
 use std::sync::{Mutex, OnceLock};
 static MANAGER: OnceLock<Mutex<ModelManager>> = OnceLock::new();
 
@@ -209,11 +285,10 @@ pub fn init_model(data_dir: PathBuf) {
 }
 
 fn get_manager() -> &'static Mutex<ModelManager> {
-    println!("Pobieranie ModelManager");
     MANAGER.get().expect("ModelManager nie został zainicjalizowany")
 }
 
-// ========== Interfejs poleceń Tauri ==========
+// ========== Polecenia Tauri ==========
 #[tauri::command]
 pub fn record_action(
     room_id: String,
@@ -237,4 +312,22 @@ pub fn predict_temperature(
         .lock()
         .map_err(|e| e.to_string())?
         .predict_setpoint(&room_id, temperature, humidity)
+}
+
+/// Reset danych określonego pomieszczenia do stanu bazowego
+#[tauri::command]
+pub fn reset_room_dataset(room_id: String) -> Result<(), String> {
+    get_manager()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .reset_to_base(Some(&room_id))
+}
+
+/// Reset wszystkich pomieszczeń do stanu bazowego
+#[tauri::command]
+pub fn reset_all_datasets() -> Result<(), String> {
+    get_manager()
+        .lock()
+        .map_err(|e| e.to_string())?
+        .reset_all_to_base()
 }
