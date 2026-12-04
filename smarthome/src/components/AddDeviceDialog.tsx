@@ -39,6 +39,8 @@ export function AddDeviceDialog({
       setError(
         createError instanceof Error
           ? createError.message
+          : typeof createError === "string"
+            ? createError
           : "The device could not be added.",
       );
     } finally {

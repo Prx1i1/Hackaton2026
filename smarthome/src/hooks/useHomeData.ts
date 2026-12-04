@@ -27,6 +27,8 @@ export function useHomeData() {
           setError(
             loadError instanceof Error
               ? loadError.message
+              : typeof loadError === "string"
+                ? loadError
               : "Something went wrong while loading your home.",
           );
         }
