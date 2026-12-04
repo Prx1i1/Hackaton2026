@@ -486,6 +486,10 @@ pub fn set_ai_automation(
                 f64::from(temperature),
                 f64::from(humidity),
             )?;
+            println!(
+                "Predicted temperature for device {}: {:.1}°C",
+                device.id, prediction
+            );
             if !prediction.is_finite() {
                 return Err("The AI returned an invalid temperature prediction.".into());
             }
