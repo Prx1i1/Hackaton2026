@@ -2,6 +2,7 @@ use tauri::Manager;
 
 mod home;
 mod model;
+mod home;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,11 +18,15 @@ pub fn run() {
             model::init_model(data_dir);
             Ok(())
         })
+        .manage(home::HomeState::default())
         .invoke_handler(tauri::generate_handler![
             home::get_home_snapshot,
             home::add_device,
+<<<<<<< HEAD
             home::set_device_settings,
             home::set_ai_automation,
+=======
+>>>>>>> 2bf28668319149b68494b8c274edfa9072e9ff4b
             model::record_action,
             model::predict_temperature,
             model::reset_room_dataset,
