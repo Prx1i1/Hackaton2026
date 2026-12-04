@@ -11,9 +11,11 @@ Haven is a Tauri + React smart home dashboard. It loads rooms and devices from a
 - Open a room tile to adjust appliance controls. A device’s options menu can move it to another room or delete it.
 - Seeded rooms include CO₂ sensors and smoke detectors; the kitchen also has a water-leak sensor. CO₂ alerts start at 1,000 ppm (critical at 1,500 ppm), high-temperature alerts at 35°C (critical at 45°C), and low-battery warnings below 15%. Smoke and leak detections are critical alerts.
 - Room climate readings are sampled no more than once per minute and persisted in the Tauri app-data directory as `temperature_history.json`. The app retains seven days of samples and plots the last 24 hours of temperature and humidity in the room details view.
-- AI auto-control applies learned temperature predictions when enabled. Each manual thermostat setpoint is saved as a high-weight training sample so future predictions favor the user’s choice; learning also continues while auto-control is off. Other device categories are controlled manually.
+- Each room has an AI control switch, and the dashboard switch enables or disables AI for every room. A manual thermostat change immediately sets the room reading, records a high-weight training sample, and disables AI in that room until re-enabled.
+- The temperature model uses room temperature, humidity, and time of day. A separate per-room lighting model uses time only to predict 0–100% brightness and light color; manual light changes train it. Both models learn even while AI control is disabled.
+- By default, the app clock follows the computer’s local time. Settings can temporarily override it to any time of day to try different model behavior.
 - The frontend calls the home, device, and room-management commands through Tauri `invoke`.
-- Mock data and added devices live in memory and reset when the app restarts.
+- Mock rooms, devices, and AI toggles reset when the app restarts; learned temperature and lighting samples are saved in the Tauri app-data directory.
 - The command payload and response types are kept compatible with the frontend `Room`, `Device`, and `NewDevice` types so the mock can later be replaced by a real service.
 
 The settings menu persists the selected appearance. In the Tauri app, it also applies the theme to the native window.

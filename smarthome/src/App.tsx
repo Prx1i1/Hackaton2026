@@ -31,9 +31,16 @@ function App() {
     updateDeviceSettings,
     moveDevice,
     automationEnabled,
+    automatedRoomIds,
     automationPending,
     automationError,
     changeAutomation,
+    changeRoomAutomation,
+    localTime,
+    timeOverride,
+    timePending,
+    timeError,
+    changeTimeOverride,
   } = useHomeData();
   const { appearance, setAppearance, nativeThemeError } = useAppearance();
   const [addingDevice, setAddingDevice] = useState(false);
@@ -87,6 +94,11 @@ function App() {
             appearance={appearance}
             nativeThemeError={nativeThemeError}
             onAppearanceChange={setAppearance}
+            localTime={localTime}
+            onTimeOverride={changeTimeOverride}
+            timeError={timeError}
+            timeOverride={timeOverride}
+            timePending={timePending}
           />
         </div>
       </header>
@@ -225,6 +237,7 @@ function App() {
                 return (
                   <RoomCard
                     devices={roomDevices}
+                    aiEnabled={automatedRoomIds.includes(room.id)}
                     key={room.id}
                     onSelectRoom={setSelectedRoom}
                     room={room}
@@ -294,6 +307,12 @@ function App() {
           onDeleteDevice={deleteDevice}
           onUpdateDevice={async (deviceId, updates) => {
             await updateDeviceSettings(deviceId, updates);
+          }}
+          aiEnabled={automatedRoomIds.includes(currentSelectedRoom.id)}
+          aiError={automationError}
+          aiPending={automationPending}
+          onChangeAi={(enabled) => {
+            void changeRoomAutomation(currentSelectedRoom.id, enabled);
           }}
           room={currentSelectedRoom}
           rooms={rooms}

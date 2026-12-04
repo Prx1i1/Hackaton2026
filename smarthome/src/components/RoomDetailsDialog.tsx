@@ -1,6 +1,7 @@
 import { Dialog } from "./Dialog";
 import { DeviceControls } from "./DeviceControls";
 import { DeviceOptionsMenu } from "./DeviceOptionsMenu";
+import { AiAutomationToggle } from "./AiAutomationToggle";
 import { SafetyAlerts } from "./SafetyAlerts";
 import { TemperatureHistory } from "./TemperatureHistory";
 import type { Device, DeviceSettingsUpdate, Room } from "../types";
@@ -17,6 +18,10 @@ type RoomDetailsDialogProps = {
   ) => Promise<void>;
   onMoveDevice: (deviceId: string, roomId: string) => Promise<void>;
   onDeleteDevice: (deviceId: string) => Promise<void>;
+  aiEnabled: boolean;
+  aiPending: boolean;
+  aiError: string;
+  onChangeAi: (enabled: boolean) => void;
 };
 
 export function RoomDetailsDialog({
@@ -27,6 +32,10 @@ export function RoomDetailsDialog({
   onUpdateDevice,
   onMoveDevice,
   onDeleteDevice,
+  aiEnabled,
+  aiPending,
+  aiError,
+  onChangeAi,
 }: RoomDetailsDialogProps) {
   const activeCount = devices.filter((device) => isActive(device.status)).length;
   const thermostat = devices.find(
@@ -69,6 +78,14 @@ export function RoomDetailsDialog({
 
       <SafetyAlerts devices={devices} roomId={room.id} rooms={rooms} />
       <TemperatureHistory roomId={room.id} />
+      <AiAutomationToggle
+        enabled={aiEnabled}
+        error={aiError}
+        label={`AI control · ${room.name}`}
+        note="Controls this room · learns from manual settings"
+        onChange={onChangeAi}
+        pending={aiPending}
+      />
 
       <div className="room-appliance-heading">
         <h3>Appliances</h3>

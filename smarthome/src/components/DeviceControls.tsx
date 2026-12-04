@@ -60,6 +60,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
   const [draft, setDraft] = useState<DeviceSettingsUpdate>(() => ({
     power: device.settings.power,
     brightness: device.settings.brightness,
+    color: device.settings.color,
     targetTemperature: device.settings.targetTemperature,
     targetHumidity: device.settings.targetHumidity,
     position: device.settings.position,
@@ -71,6 +72,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
     setDraft((current) => {
       const hasUnsavedChanges =
         current.brightness !== device.settings.brightness ||
+        current.color !== device.settings.color ||
         current.targetTemperature !== device.settings.targetTemperature ||
         current.targetHumidity !== device.settings.targetHumidity ||
         current.position !== device.settings.position;
@@ -79,6 +81,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
       return {
         power: device.settings.power,
         brightness: device.settings.brightness,
+        color: device.settings.color,
         targetTemperature: device.settings.targetTemperature,
         targetHumidity: device.settings.targetHumidity,
         position: device.settings.position,
@@ -88,6 +91,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
     device.id,
     device.settings.power,
     device.settings.brightness,
+    device.settings.color,
     device.settings.targetTemperature,
     device.settings.targetHumidity,
     device.settings.position,
@@ -96,6 +100,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
   const settings = device.settings;
   const isDirty =
     draft.brightness !== settings.brightness ||
+    draft.color !== settings.color ||
     draft.targetTemperature !== settings.targetTemperature ||
     draft.targetHumidity !== settings.targetHumidity ||
     draft.position !== settings.position;
@@ -105,6 +110,9 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
     const updates: DeviceSettingsUpdate = {};
     if (draft.brightness !== settings.brightness && draft.brightness !== undefined) {
       updates.brightness = draft.brightness;
+    }
+    if (draft.color !== settings.color && draft.color !== undefined) {
+      updates.color = draft.color;
     }
     if (
       draft.targetTemperature !== settings.targetTemperature &&
@@ -148,13 +156,17 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
     }
   }
 
-  const setDraftValue = (key: keyof DeviceSettingsUpdate, value: number) => {
+  const setDraftValue = (
+    key: keyof DeviceSettingsUpdate,
+    value: number | string,
+  ) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
 
   const hasControls =
     settings.power !== undefined ||
     settings.brightness !== undefined ||
+    settings.color !== undefined ||
     settings.targetTemperature !== undefined ||
     settings.targetHumidity !== undefined ||
     settings.position !== undefined;
@@ -164,7 +176,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
   return (
     <form className="device-controls" onSubmit={saveSettings}>
       <p className="device-controls-heading">Controls</p>
-      {settings.power !== undefined && (
+      {settings.power !== undefined && settings.brightness === undefined && (
         <div className="power-control">
           <div>
             <strong>Power</strong>
@@ -192,6 +204,21 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
           disabled={saving}
           value={draft.brightness ?? settings.brightness}
         />
+      )}
+      {settings.color !== undefined && (
+        <label className="setting-color">
+          <span>Light color</span>
+          <input
+            aria-label="Light color"
+            disabled={saving}
+            onChange={(event) =>
+              setDraftValue("color", event.currentTarget.value.toUpperCase())
+            }
+            type="color"
+            value={draft.color ?? settings.color}
+          />
+          <strong>{draft.color ?? settings.color}</strong>
+        </label>
       )}
       {settings.targetTemperature !== undefined && (
         <>

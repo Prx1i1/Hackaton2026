@@ -10,13 +10,33 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-const FEATURE_COUNT: usize = 2;
+const CLIMATE_FEATURE_COUNT: usize = 4;
+const LIGHT_FEATURE_COUNT: usize = 2;
 const DEFAULT_SAMPLE_WEIGHT: u16 = 1;
 const USER_ACTION_WEIGHT: u16 = 64;
 const MAX_SAMPLE_WEIGHT: u16 = 128;
+type RegressionPipelineModel = RegressionPipeline<StandardScaler, LinearRegression>;
 
-fn build_features(temp: f64, humidity: f64) -> Vec<f64> {
-    vec![temp, humidity]
+fn time_features(time_of_day: u16) -> [f64; 2] {
+    let angle = f64::from(time_of_day % 1_440) * std::f64::consts::TAU / 1_440.0;
+    [angle.sin(), angle.cos()]
+}
+
+fn build_features(temp: f64, humidity: f64, time_of_day: u16) -> Vec<f64> {
+    let [time_sin, time_cos] = time_features(time_of_day);
+    vec![temp, humidity, time_sin, time_cos]
+}
+
+fn build_pipeline(feature_count: usize) -> RegressionPipelineModel {
+    let scaler = StandardScaler::new(feature_count).unwrap();
+    let mut sgd = SgdConfig::default();
+    sgd.learning_rate = 0.01;
+    sgd.l2 = 0.0;
+    let optimizer = Optimizer::sgd(feature_count, sgd).unwrap();
+    let mut lr_config = LinearRegressionConfig::default();
+    lr_config.optimizer = optimizer;
+    let regression = LinearRegression::new(feature_count, lr_config).unwrap();
+    RegressionPipeline::new(scaler, regression).unwrap()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,7 +87,7 @@ fn base_samples() -> Vec<Sample> {
     BASE_DATASET
         .iter()
         .map(|&(t, h, set)| Sample {
-            features: build_features(t, h),
+            features: build_features(t, h, 720),
             target: set,
             weight: DEFAULT_SAMPLE_WEIGHT,
         })
@@ -76,23 +96,14 @@ fn base_samples() -> Vec<Sample> {
 
 // ========== Model pojedynczego pomieszczenia ==========
 struct RoomModel {
-    pipeline: RegressionPipeline<StandardScaler, LinearRegression>,
+    pipeline: RegressionPipelineModel,
     samples: Vec<Sample>,
 }
 
 impl RoomModel {
     fn new() -> Self {
-        let scaler = StandardScaler::new(FEATURE_COUNT).unwrap();
-        let mut sgd = SgdConfig::default();
-        sgd.learning_rate = 0.01;
-        sgd.l2 = 0.0;
-        let optimizer = Optimizer::sgd(FEATURE_COUNT, sgd).unwrap();
-        let mut lr_config = LinearRegressionConfig::default();
-        lr_config.optimizer = optimizer;
-        let regression = LinearRegression::new(FEATURE_COUNT, lr_config).unwrap();
-        let pipeline = RegressionPipeline::new(scaler, regression).unwrap();
         RoomModel {
-            pipeline,
+            pipeline: build_pipeline(CLIMATE_FEATURE_COUNT),
             samples: Vec::new(),
         }
     }
@@ -100,7 +111,11 @@ impl RoomModel {
     /// Odtworzenie modelu z podanego zestawu próbek (używane przy inicjalizacji i resecie)
     fn from_samples(samples: Vec<Sample>) -> Self {
         let mut room = RoomModel::new();
-        for sample in &samples {
+        let mut samples = samples;
+        for sample in &mut samples {
+            if sample.features.len() == 2 {
+                sample.features.extend(time_features(720));
+            }
             for _ in 0..sample.weight.clamp(1, MAX_SAMPLE_WEIGHT) {
                 let _ = room.pipeline.learn(&sample.features, sample.target);
             }
@@ -131,23 +146,166 @@ impl RoomModel {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct LightSample {
+    features: Vec<f64>,
+    brightness: u8,
+    color: [f64; 3],
+    #[serde(default = "default_sample_weight")]
+    weight: u16,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LightPrediction {
+    pub brightness: u8,
+    pub color: String,
+}
+
+fn parse_color(color: &str) -> Result<[f64; 3], String> {
+    let value = color.strip_prefix('#').unwrap_or(color);
+    if value.len() != 6 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err("Light color must be a six-digit hex color.".into());
+    }
+    let mut channels = [0.0; 3];
+    for (index, channel) in channels.iter_mut().enumerate() {
+        let start = index * 2;
+        *channel = u8::from_str_radix(&value[start..start + 2], 16)
+            .map_err(|_| "Light color must be a six-digit hex color.".to_string())?
+            as f64;
+    }
+    Ok(channels)
+}
+
+fn format_color(channels: [f64; 3]) -> String {
+    let [red, green, blue] = channels.map(|value| value.round().clamp(0.0, 255.0) as u8);
+    format!("#{red:02X}{green:02X}{blue:02X}")
+}
+
+fn base_light_samples() -> Vec<LightSample> {
+    [
+        (0, 12, "#FFB36B"),
+        (360, 20, "#FFE0B2"),
+        (540, 72, "#FFF4E5"),
+        (720, 82, "#FFF8EE"),
+        (1_020, 72, "#FFF0DC"),
+        (1_200, 42, "#FFD09A"),
+        (1_380, 15, "#FFB36B"),
+    ]
+    .into_iter()
+    .map(|(time, brightness, color)| LightSample {
+        features: time_features(time).to_vec(),
+        brightness,
+        color: parse_color(color).expect("Built-in light color must be valid."),
+        weight: DEFAULT_SAMPLE_WEIGHT,
+    })
+    .collect()
+}
+
+struct LightRoomModel {
+    brightness: RegressionPipelineModel,
+    colors: [RegressionPipelineModel; 3],
+    samples: Vec<LightSample>,
+}
+
+impl LightRoomModel {
+    fn new() -> Self {
+        Self {
+            brightness: build_pipeline(LIGHT_FEATURE_COUNT),
+            colors: std::array::from_fn(|_| build_pipeline(LIGHT_FEATURE_COUNT)),
+            samples: Vec::new(),
+        }
+    }
+
+    fn from_samples(samples: Vec<LightSample>) -> Self {
+        let mut model = Self::new();
+        let samples = if samples.is_empty() {
+            base_light_samples()
+        } else {
+            samples
+        };
+        for sample in &samples {
+            let _ = model.learn_sample(sample);
+        }
+        model.samples = samples;
+        model
+    }
+
+    fn learn_sample(&mut self, sample: &LightSample) -> Result<(), String> {
+        let weight = sample.weight.clamp(1, MAX_SAMPLE_WEIGHT);
+        for _ in 0..weight {
+            self.brightness
+                .learn(&sample.features, f64::from(sample.brightness))
+                .map_err(|error| format!("Could not train light level model: {error:?}"))?;
+            for (pipeline, target) in self.colors.iter_mut().zip(sample.color) {
+                pipeline
+                    .learn(&sample.features, target)
+                    .map_err(|error| format!("Could not train light color model: {error:?}"))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn learn(&mut self, time_of_day: u16, brightness: u8, color: &str) -> Result<(), String> {
+        let sample = LightSample {
+            features: time_features(time_of_day).to_vec(),
+            brightness,
+            color: parse_color(color)?,
+            weight: USER_ACTION_WEIGHT,
+        };
+        self.learn_sample(&sample)?;
+        self.samples.push(sample);
+        Ok(())
+    }
+
+    fn predict(&self, time_of_day: u16) -> Result<LightPrediction, String> {
+        let features = time_features(time_of_day);
+        let brightness = self
+            .brightness
+            .predict(&features)
+            .map_err(|error| format!("Could not predict light level: {error:?}"))?;
+        let channels = self
+            .colors
+            .iter()
+            .map(|pipeline| {
+                pipeline
+                    .predict(&features)
+                    .map_err(|error| format!("Could not predict light color: {error:?}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if !brightness.is_finite() || channels.iter().any(|channel| !channel.is_finite()) {
+            return Err("The light model returned an invalid prediction.".into());
+        }
+        Ok(LightPrediction {
+            brightness: brightness.round().clamp(0.0, 100.0) as u8,
+            color: format_color([channels[0], channels[1], channels[2]]),
+        })
+    }
+}
+
 // ========== Menedżer globalny ==========
 pub struct ModelManager {
     rooms: HashMap<String, RoomModel>,
+    lights: HashMap<String, LightRoomModel>,
     data_path: PathBuf,
+    light_data_path: PathBuf,
     base_room_id: String,
 }
 
 impl ModelManager {
     pub fn new(data_dir: PathBuf) -> Self {
         let data_path = data_dir.join("room_training_data.json");
+        let light_data_path = data_dir.join("light_training_data.json");
         let base_room_id = "default".to_string();
         let mut manager = ModelManager {
             rooms: HashMap::new(),
+            lights: HashMap::new(),
             data_path,
+            light_data_path,
             base_room_id,
         };
         manager.load_from_disk();
+        manager.load_light_data();
         manager
     }
 
@@ -156,20 +314,27 @@ impl ModelManager {
         room_id: &str,
         temp: f64,
         humidity: f64,
+        time_of_day: u16,
         user_setpoint: f64,
     ) -> Result<(), String> {
-        let features = build_features(temp, humidity);
+        let features = build_features(temp, humidity, time_of_day);
         let room = self
             .rooms
             .entry(room_id.to_string())
             .or_insert_with(|| RoomModel::from_samples(base_samples()));
         room.learn(&features, user_setpoint, USER_ACTION_WEIGHT)?;
-        self.save_to_disk();
+        self.save_to_disk()?;
         Ok(())
     }
 
-    pub fn predict_setpoint(&self, room_id: &str, temp: f64, humidity: f64) -> Result<f64, String> {
-        let features = build_features(temp, humidity);
+    pub fn predict_setpoint(
+        &self,
+        room_id: &str,
+        temp: f64,
+        humidity: f64,
+        time_of_day: u16,
+    ) -> Result<f64, String> {
+        let features = build_features(temp, humidity, time_of_day);
 
         let own = match self.rooms.get(room_id) {
             Some(room) if !room.samples.is_empty() => room.predict_raw(&features)?,
@@ -215,12 +380,39 @@ impl ModelManager {
         Ok(final_pred)
     }
 
+    pub fn record_light_action(
+        &mut self,
+        room_id: &str,
+        time_of_day: u16,
+        brightness: u8,
+        color: &str,
+    ) -> Result<(), String> {
+        let room = self
+            .lights
+            .entry(room_id.to_string())
+            .or_insert_with(|| LightRoomModel::from_samples(Vec::new()));
+        room.learn(time_of_day, brightness, color)?;
+        self.save_light_data()?;
+        Ok(())
+    }
+
+    pub fn predict_lighting(
+        &mut self,
+        room_id: &str,
+        time_of_day: u16,
+    ) -> Result<LightPrediction, String> {
+        self.lights
+            .entry(room_id.to_string())
+            .or_insert_with(|| LightRoomModel::from_samples(Vec::new()))
+            .predict(time_of_day)
+    }
+
     /// Reset bieżącego zbioru danych do stanu bazowego (zachowuje tylko wbudowane próbki)
     pub fn reset_to_base(&mut self, room_id: Option<&str>) -> Result<(), String> {
         let target = room_id.unwrap_or(&self.base_room_id).to_string();
         let room = RoomModel::from_samples(base_samples());
         self.rooms.insert(target, room);
-        self.save_to_disk();
+        self.save_to_disk()?;
         Ok(())
     }
 
@@ -231,19 +423,48 @@ impl ModelManager {
             self.base_room_id.clone(),
             RoomModel::from_samples(base_samples()),
         );
-        self.save_to_disk();
+        self.save_to_disk()?;
         Ok(())
     }
 
-    fn save_to_disk(&self) {
+    fn save_to_disk(&self) -> Result<(), String> {
         let mut all_data: HashMap<String, Vec<Sample>> = HashMap::new();
         for (id, room) in &self.rooms {
             if !room.samples.is_empty() {
                 all_data.insert(id.clone(), room.samples.clone());
             }
         }
-        if let Ok(json) = serde_json::to_string_pretty(&all_data) {
-            let _ = fs::write(&self.data_path, json);
+        let json = serde_json::to_string_pretty(&all_data)
+            .map_err(|error| format!("Could not encode temperature training data: {error}"))?;
+        fs::write(&self.data_path, json)
+            .map_err(|error| format!("Could not save temperature training data: {error}"))
+    }
+
+    fn save_light_data(&self) -> Result<(), String> {
+        let mut all_data: HashMap<String, Vec<LightSample>> = HashMap::new();
+        for (id, model) in &self.lights {
+            if !model.samples.is_empty() {
+                all_data.insert(id.clone(), model.samples.clone());
+            }
+        }
+        let json = serde_json::to_string_pretty(&all_data)
+            .map_err(|error| format!("Could not encode lighting training data: {error}"))?;
+        fs::write(&self.light_data_path, json)
+            .map_err(|error| format!("Could not save lighting training data: {error}"))
+    }
+
+    fn load_light_data(&mut self) {
+        let content = match fs::read_to_string(&self.light_data_path) {
+            Ok(content) => content,
+            Err(_) => return,
+        };
+        let all_data: HashMap<String, Vec<LightSample>> = match serde_json::from_str(&content) {
+            Ok(data) => data,
+            Err(_) => return,
+        };
+        for (room_id, samples) in all_data {
+            self.lights
+                .insert(room_id, LightRoomModel::from_samples(samples));
         }
     }
 
@@ -256,7 +477,6 @@ impl ModelManager {
                     self.base_room_id.clone(),
                     RoomModel::from_samples(base_samples()),
                 );
-                self.save_to_disk();
                 return;
             }
         };
@@ -311,12 +531,13 @@ pub fn record_action(
     room_id: String,
     temperature: f64,
     humidity: f64,
+    time_of_day: u16,
     user_setpoint: f64,
 ) -> Result<(), String> {
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .record_user_action(&room_id, temperature, humidity, user_setpoint)
+        .record_user_action(&room_id, temperature, humidity, time_of_day, user_setpoint)
 }
 
 #[tauri::command]
@@ -324,11 +545,33 @@ pub fn predict_temperature(
     room_id: String,
     temperature: f64,
     humidity: f64,
+    time_of_day: u16,
 ) -> Result<f64, String> {
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .predict_setpoint(&room_id, temperature, humidity)
+        .predict_setpoint(&room_id, temperature, humidity, time_of_day)
+}
+
+#[tauri::command]
+pub fn record_light_action(
+    room_id: String,
+    time_of_day: u16,
+    brightness: u8,
+    color: String,
+) -> Result<(), String> {
+    get_manager()
+        .lock()
+        .map_err(|error| error.to_string())?
+        .record_light_action(&room_id, time_of_day, brightness, &color)
+}
+
+#[tauri::command]
+pub fn predict_lighting(room_id: String, time_of_day: u16) -> Result<LightPrediction, String> {
+    get_manager()
+        .lock()
+        .map_err(|error| error.to_string())?
+        .predict_lighting(&room_id, time_of_day)
 }
 
 /// Reset danych określonego pomieszczenia do stanu bazowego
@@ -358,11 +601,13 @@ mod tests {
         let sample: Sample =
             serde_json::from_str(r#"{"features":[20.0,45.0],"target":22.0}"#).unwrap();
         assert_eq!(sample.weight, DEFAULT_SAMPLE_WEIGHT);
+        let migrated = RoomModel::from_samples(vec![sample]);
+        assert_eq!(migrated.samples[0].features.len(), CLIMATE_FEATURE_COUNT);
     }
 
     #[test]
     fn manually_set_temperature_is_recorded_with_high_weight() {
-        let features = build_features(20.0, 45.0);
+        let features = build_features(20.0, 45.0, 1_080);
         let mut room = RoomModel::from_samples(base_samples());
         let before = room.predict_raw(&features).unwrap();
         room.learn(&features, 29.0, USER_ACTION_WEIGHT).unwrap();
@@ -371,5 +616,23 @@ mod tests {
         assert_eq!(room.samples.last().unwrap().weight, USER_ACTION_WEIGHT);
         assert!(after > before);
         assert!((29.0 - after) < (29.0 - before));
+    }
+
+    #[test]
+    fn manual_light_choices_train_brightness_and_color_by_time() {
+        let mut model = LightRoomModel::from_samples(Vec::new());
+        model.learn(1_080, 12, "#123456").unwrap();
+
+        let prediction = model.predict(1_080).unwrap();
+        let color = parse_color(&prediction.color).unwrap();
+
+        assert!(prediction.brightness <= 20);
+        assert!(color[0] < 80.0 && color[1] < 100.0 && color[2] < 120.0);
+        assert_eq!(model.samples.last().unwrap().weight, USER_ACTION_WEIGHT);
+    }
+
+    #[test]
+    fn time_features_wrap_at_midnight() {
+        assert_eq!(time_features(0), time_features(1_440));
     }
 }

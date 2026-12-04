@@ -31,7 +31,7 @@
   z-index: 5;
   top: calc(100% + 10px);
   right: 0;
-  width: 220px;
+  width: 250px;
   padding: 16px;
   border: 1px solid #e4e9e1;
   border-radius: 14px;
@@ -100,6 +100,59 @@
   line-height: 1.45;
 }
 
+.app-time-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid #e8ece6;
+}
+
+.app-time-form label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #3c4840;
+  font-size: 12px;
+}
+
+.app-time-form input {
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid #dfe5dc;
+  border-radius: 7px;
+  color: #344239;
+  background: #fff;
+  font: inherit;
+}
+
+.app-time-apply,
+.app-time-reset {
+  min-height: 31px;
+  padding: 5px 8px;
+  border: 1px solid #dfe5dc;
+  border-radius: 7px;
+  color: #526357;
+  background: #f8faf6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.app-time-apply {
+  border-color: #547a57;
+  color: #fff;
+  background: #547a57;
+  font-weight: 700;
+}
+
+.app-time-apply:disabled,
+.app-time-reset:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -128,6 +181,26 @@
 
 :root[data-theme="dark"] .appearance-toggle-row {
   color: #e0e8e1;
+}
+
+:root[data-theme="dark"] .app-time-form {
+  border-color: #364239;
+}
+
+:root[data-theme="dark"] .app-time-form label {
+  color: #e0e8e1;
+}
+
+:root[data-theme="dark"] .app-time-form input,
+:root[data-theme="dark"] .app-time-reset {
+  border-color: #53665a;
+  color: #e0e8e1;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .app-time-apply {
+  border-color: #71946f;
+  background: #71946f;
 }
 
 :root[data-theme="dark"] .appearance-toggle {

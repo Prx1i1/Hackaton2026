@@ -21,6 +21,25 @@
   color: #345b49;
 }
 
+.room-ai-indicator {
+  display: inline-flex;
+  margin: 0 0 9px;
+  padding: 3px 7px;
+  border: 1px solid #e1e6de;
+  border-radius: 99px;
+  color: #78837a;
+  background: #f7f8f6;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.room-ai-indicator.is-enabled {
+  border-color: #d3e2d0;
+  color: #4b744e;
+  background: #f1f7ed;
+}
+
 .room-card-open:hover::after {
   color: #345b49;
 }
@@ -28,4 +47,16 @@
 :root[data-theme="dark"] .room-card-open::after,
 :root[data-theme="dark"] .room-card-open:hover .device-name {
   color: #b7d1a2;
+}
+
+:root[data-theme="dark"] .room-ai-indicator {
+  border-color: #364239;
+  color: #a4b0a7;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .room-ai-indicator.is-enabled {
+  border-color: #4b694d;
+  color: #bdd2b7;
+  background: #29382c;
 }

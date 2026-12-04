@@ -31,9 +31,13 @@ pub fn run() {
             home::delete_device,
             home::move_device,
             home::set_ai_automation,
+            home::set_room_ai_automation,
+            home::set_time_override,
             home::set_device_settings,
             model::record_action,
             model::predict_temperature,
+            model::record_light_action,
+            model::predict_lighting,
             model::reset_room_dataset,
             model::reset_all_datasets,
         ])

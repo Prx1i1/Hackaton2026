@@ -8,6 +8,8 @@ import {
   renameRoom as renameRoomApi,
   reorderRooms as reorderRoomsApi,
   setAiAutomation,
+  setRoomAiAutomation,
+  setTimeOverride as setTimeOverrideApi,
   setDeviceSettings,
   transferDeviceToRoom,
 } from "../api/homeApi";
@@ -35,8 +37,13 @@ export function useHomeData() {
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [automationEnabled, setAutomationEnabledState] = useState(false);
+  const [automatedRoomIds, setAutomatedRoomIds] = useState<string[]>([]);
+  const [localTime, setLocalTime] = useState("12:00");
+  const [timeOverride, setTimeOverrideState] = useState<string | null>(null);
   const [automationPending, setAutomationPending] = useState(false);
   const [automationError, setAutomationError] = useState("");
+  const [timePending, setTimePending] = useState(false);
+  const [timeError, setTimeError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -70,6 +77,9 @@ export function useHomeData() {
         setRooms(result.rooms);
         setDevices(result.devices);
         setAutomationEnabledState(result.automationEnabled);
+        setAutomatedRoomIds(result.automatedRoomIds);
+        setLocalTime(result.localTime);
+        setTimeOverrideState(result.timeOverride);
         hasLoadedSnapshot.current = true;
         setError("");
         setRefreshError("");
@@ -119,11 +129,16 @@ export function useHomeData() {
   }, []);
 
   const addRoom = useCallback(async (name: string) => {
+    const allRoomsAutomated =
+      rooms.length > 0 && rooms.every((room) => automatedRoomIds.includes(room.id));
     const room = await createRoom(name);
     mutationVersion.current += 1;
     setRooms((current) => [...current, room]);
+    if (allRoomsAutomated) {
+      setAutomatedRoomIds((current) => [...current, room.id]);
+    }
     return room;
-  }, []);
+  }, [automatedRoomIds, rooms]);
 
   const renameRoom = useCallback(async (roomId: string, name: string) => {
     const room = await renameRoomApi(roomId, name);
@@ -140,6 +155,9 @@ export function useHomeData() {
     setRooms(snapshot.rooms);
     setDevices(snapshot.devices);
     setAutomationEnabledState(snapshot.automationEnabled);
+    setAutomatedRoomIds(snapshot.automatedRoomIds);
+    setLocalTime(snapshot.localTime);
+    setTimeOverrideState(snapshot.timeOverride);
   }, []);
 
   const reorderRooms = useCallback(async (roomIds: string[]) => {
@@ -154,6 +172,9 @@ export function useHomeData() {
     setRooms(snapshot.rooms);
     setDevices(snapshot.devices);
     setAutomationEnabledState(snapshot.automationEnabled);
+    setAutomatedRoomIds(snapshot.automatedRoomIds);
+    setLocalTime(snapshot.localTime);
+    setTimeOverrideState(snapshot.timeOverride);
   }, []);
 
   const updateDeviceSettings = useCallback(
@@ -165,9 +186,18 @@ export function useHomeData() {
           device.id === updatedDevice.id ? updatedDevice : device,
         ),
       );
+      if (updates.targetTemperature !== undefined && updatedDevice.roomId) {
+        const nextRoomIds = automatedRoomIds.filter(
+          (roomId) => roomId !== updatedDevice.roomId,
+        );
+        setAutomatedRoomIds(nextRoomIds);
+        setAutomationEnabledState(
+          rooms.length > 0 && rooms.every((room) => nextRoomIds.includes(room.id)),
+        );
+      }
       return updatedDevice;
     },
-    [],
+    [automatedRoomIds, rooms],
   );
 
   const moveDevice = useCallback(
@@ -208,12 +238,60 @@ export function useHomeData() {
       setRooms(snapshot.rooms);
       setDevices(snapshot.devices);
       setAutomationEnabledState(snapshot.automationEnabled);
+      setAutomatedRoomIds(snapshot.automatedRoomIds);
+      setLocalTime(snapshot.localTime);
+      setTimeOverrideState(snapshot.timeOverride);
     } catch (toggleError) {
       setAutomationError(
         getErrorMessage(toggleError, "Could not update AI auto-control."),
       );
     } finally {
       setAutomationPending(false);
+    }
+  }, []);
+
+  const changeRoomAutomation = useCallback(
+    async (roomId: string, enabled: boolean) => {
+      setAutomationPending(true);
+      setAutomationError("");
+      try {
+        const snapshot = await setRoomAiAutomation(roomId, enabled);
+        mutationVersion.current += 1;
+        setRooms(snapshot.rooms);
+        setDevices(snapshot.devices);
+        setAutomationEnabledState(snapshot.automationEnabled);
+        setAutomatedRoomIds(snapshot.automatedRoomIds);
+        setLocalTime(snapshot.localTime);
+        setTimeOverrideState(snapshot.timeOverride);
+      } catch (toggleError) {
+        setAutomationError(
+          getErrorMessage(toggleError, "Could not update room AI control."),
+        );
+      } finally {
+        setAutomationPending(false);
+      }
+    },
+    [],
+  );
+
+  const changeTimeOverride = useCallback(async (time: string | null) => {
+    setTimePending(true);
+    setTimeError("");
+    try {
+      const snapshot = await setTimeOverrideApi(time);
+      mutationVersion.current += 1;
+      setRooms(snapshot.rooms);
+      setDevices(snapshot.devices);
+      setAutomationEnabledState(snapshot.automationEnabled);
+      setAutomatedRoomIds(snapshot.automatedRoomIds);
+      setLocalTime(snapshot.localTime);
+      setTimeOverrideState(snapshot.timeOverride);
+    } catch (changeError) {
+      setTimeError(
+        getErrorMessage(changeError, "Could not change the app time."),
+      );
+    } finally {
+      setTimePending(false);
     }
   }, []);
 
@@ -235,8 +313,15 @@ export function useHomeData() {
     updateDeviceSettings,
     moveDevice,
     automationEnabled,
+    automatedRoomIds,
     automationPending,
     automationError,
     changeAutomation,
+    changeRoomAutomation,
+    localTime,
+    timeOverride,
+    timePending,
+    timeError,
+    changeTimeOverride,
   };
 }

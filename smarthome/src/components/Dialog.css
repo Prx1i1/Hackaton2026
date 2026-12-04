@@ -851,6 +851,30 @@
   gap: 7px;
 }
 
+.setting-color {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #556259;
+  font-size: 11px;
+}
+
+.setting-color input {
+  width: 38px;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid #dfe5dc;
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.setting-color strong {
+  color: #78837a;
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .setting-slider-heading,
 .setting-slider-range {
   display: flex;
@@ -1142,6 +1166,19 @@
 
 :root[data-theme="dark"] .setting-slider-heading {
   color: #c1ccc3;
+}
+
+:root[data-theme="dark"] .setting-color {
+  color: #c1ccc3;
+}
+
+:root[data-theme="dark"] .setting-color input {
+  border-color: #53665a;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .setting-color strong {
+  color: #a4b0a7;
 }
 
 :root[data-theme="dark"] .setting-slider input {

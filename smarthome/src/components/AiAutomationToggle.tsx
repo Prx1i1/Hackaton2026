@@ -1,3 +1,4 @@
+import { useId } from "react";
 import "./AiAutomationToggle.css";
 
 type AiAutomationToggleProps = {
@@ -5,6 +6,8 @@ type AiAutomationToggleProps = {
   pending: boolean;
   error: string;
   onChange: (enabled: boolean) => void;
+  label?: string;
+  note?: string;
 };
 
 export function AiAutomationToggle({
@@ -12,30 +15,34 @@ export function AiAutomationToggle({
   pending,
   error,
   onChange,
+  label = "AI control everywhere",
+  note = "Learns always · temperature + lighting",
 }: AiAutomationToggleProps) {
+  const noteId = useId();
+
   return (
     <div
       className="ai-automation-control"
-      title="The current model auto-adjusts thermostat targets. Manual setpoints keep training it while auto-control is off."
+      title="Models learn from your settings and use time of day to control temperature and lighting."
     >
       <div className="ai-automation-copy">
-        <span className="ai-automation-title">AI auto-control</span>
-        <span className="ai-automation-note" id="ai-automation-note">
-          Learns always · thermostat demo
+        <span className="ai-automation-title">{label}</span>
+        <span className="ai-automation-note" id={noteId}>
+          {note}
         </span>
       </div>
       <button
         aria-checked={enabled}
-        aria-label="AI automatic control"
-        aria-describedby="ai-automation-note"
+        aria-label={label}
+        aria-describedby={noteId}
         className={`ai-switch${enabled ? " is-enabled" : ""}`}
         disabled={pending}
         onClick={() => onChange(!enabled)}
         role="switch"
         title={
           enabled
-            ? "Disable automatic temperature suggestions. Learning continues either way."
-            : "Enable AI temperature suggestions. Learning continues either way."
+            ? "Disable AI control. Learning continues either way."
+            : "Enable AI control. Learning continues either way."
         }
         type="button"
       >

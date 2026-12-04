@@ -13,6 +13,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+function getLocalTime(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
 function isRoom(value: unknown): value is Room {
   return (
     isRecord(value) &&
@@ -47,6 +56,8 @@ function isDeviceSettings(value: unknown): value is DeviceSettings {
         Number.isInteger(value.brightness) &&
         value.brightness >= 0 &&
         value.brightness <= 100)) &&
+    (value.color === undefined ||
+      (typeof value.color === "string" && /^#[\da-fA-F]{6}$/.test(value.color))) &&
     (value.targetTemperature === undefined ||
       (typeof value.targetTemperature === "number" &&
         value.targetTemperature >= 16 &&
@@ -107,7 +118,11 @@ function isHomeSnapshot(value: unknown): value is HomeSnapshot {
     value.rooms.every(isRoom) &&
     Array.isArray(value.devices) &&
     value.devices.every(isDevice) &&
-    typeof value.automationEnabled === "boolean"
+    typeof value.automationEnabled === "boolean" &&
+    Array.isArray(value.automatedRoomIds) &&
+    value.automatedRoomIds.every((id) => typeof id === "string") &&
+    isTime(value.localTime) &&
+    (value.timeOverride === null || isTime(value.timeOverride))
   );
 }
 
@@ -116,7 +131,9 @@ export async function fetchHome(signal: AbortSignal): Promise<HomeSnapshot> {
     throw new Error("Home request was cancelled.");
   }
 
-  const result: unknown = await invoke("get_home_snapshot");
+  const result: unknown = await invoke("get_home_snapshot", {
+    localTime: getLocalTime(),
+  });
   if (signal.aborted) {
     throw new Error("Home request was cancelled.");
   }
@@ -216,6 +233,33 @@ export async function setAiAutomation(enabled: boolean): Promise<HomeSnapshot> {
   const result: unknown = await invoke("set_ai_automation", { enabled });
   if (!isHomeSnapshot(result)) {
     throw new Error("The Tauri automation command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setRoomAiAutomation(
+  roomId: string,
+  enabled: boolean,
+): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("set_room_ai_automation", {
+    roomId,
+    enabled,
+  });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri room AI-control command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setTimeOverride(
+  time: string | null,
+): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("set_time_override", {
+    time,
+    localTime: getLocalTime(),
+  });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri time-setting command returned an unexpected response.");
   }
   return result;
 }
