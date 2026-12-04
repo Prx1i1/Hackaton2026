@@ -25,7 +25,7 @@ export function AddDeviceDialog({
 }: AddDeviceDialogProps) {
   const [name, setName] = useState("");
   const [type, setType] = useState(DEVICE_TYPES[0]);
-  const [roomId, setRoomId] = useState(rooms[0]?.id ?? "");
+  const [roomId, setRoomId] = useState<string | null>(rooms[0]?.id ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -84,12 +84,14 @@ export function AddDeviceDialog({
           </select>
         </label>
         <label>
-          Room
+          Room (optional)
           <select
-            onChange={(event) => setRoomId(event.currentTarget.value)}
-            required
-            value={roomId}
+            onChange={(event) =>
+              setRoomId(event.currentTarget.value || null)
+            }
+            value={roomId ?? ""}
           >
+            <option value="">Unassigned</option>
             {rooms.map((room) => (
               <option key={room.id} value={room.id}>
                 {room.name}

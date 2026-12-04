@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createDevice,
+  createRoom,
   fetchHome,
+  removeDevice,
+  removeRoom,
+  renameRoom as renameRoomApi,
+  reorderRooms as reorderRoomsApi,
   setAiAutomation,
   setDeviceSettings,
   transferDeviceToRoom,
@@ -23,6 +28,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 export function useHomeData() {
   const mutationVersion = useRef(0);
+  const hasLoadedSnapshot = useRef(false);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,13 +38,15 @@ export function useHomeData() {
   const [automationPending, setAutomationPending] = useState(false);
   const [automationError, setAutomationError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   const retry = useCallback(() => setReloadKey((key) => key + 1), []);
+  const refreshHome = useCallback(() => setRefreshKey((key) => key + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
     let refreshInProgress = false;
-    let hasLoadedSnapshot = false;
 
     async function loadHome(initialLoad: boolean) {
       if (refreshInProgress) return;
@@ -46,6 +54,8 @@ export function useHomeData() {
       if (initialLoad) {
         setLoading(true);
         setError("");
+      } else {
+        setRefreshing(true);
       }
 
       try {
@@ -60,7 +70,7 @@ export function useHomeData() {
         setRooms(result.rooms);
         setDevices(result.devices);
         setAutomationEnabledState(result.automationEnabled);
-        hasLoadedSnapshot = true;
+        hasLoadedSnapshot.current = true;
         setError("");
         setRefreshError("");
       } catch (loadError) {
@@ -69,16 +79,19 @@ export function useHomeData() {
             loadError,
             "Something went wrong while refreshing your home.",
           );
-          if (initialLoad || !hasLoadedSnapshot) setError(message);
+          if (initialLoad || !hasLoadedSnapshot.current) setError(message);
           else setRefreshError(message);
         }
       } finally {
         refreshInProgress = false;
-        if (initialLoad && !controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) {
+          if (initialLoad) setLoading(false);
+          setRefreshing(false);
+        }
       }
     }
 
-    void loadHome(true);
+    void loadHome(!hasLoadedSnapshot.current);
     const intervalId = window.setInterval(
       () => void loadHome(false),
       HOME_REFRESH_INTERVAL_MS,
@@ -87,7 +100,7 @@ export function useHomeData() {
       window.clearInterval(intervalId);
       controller.abort();
     };
-  }, [reloadKey]);
+  }, [refreshKey, reloadKey]);
 
   const addDevice = useCallback(async (input: NewDevice) => {
     const device = await createDevice(input);
@@ -103,6 +116,44 @@ export function useHomeData() {
           : room,
       ),
     );
+  }, []);
+
+  const addRoom = useCallback(async (name: string) => {
+    const room = await createRoom(name);
+    mutationVersion.current += 1;
+    setRooms((current) => [...current, room]);
+    return room;
+  }, []);
+
+  const renameRoom = useCallback(async (roomId: string, name: string) => {
+    const room = await renameRoomApi(roomId, name);
+    mutationVersion.current += 1;
+    setRooms((current) =>
+      current.map((item) => (item.id === room.id ? room : item)),
+    );
+    return room;
+  }, []);
+
+  const deleteRoom = useCallback(async (roomId: string) => {
+    const snapshot = await removeRoom(roomId);
+    mutationVersion.current += 1;
+    setRooms(snapshot.rooms);
+    setDevices(snapshot.devices);
+    setAutomationEnabledState(snapshot.automationEnabled);
+  }, []);
+
+  const reorderRooms = useCallback(async (roomIds: string[]) => {
+    const orderedRooms = await reorderRoomsApi(roomIds);
+    mutationVersion.current += 1;
+    setRooms(orderedRooms);
+  }, []);
+
+  const deleteDevice = useCallback(async (deviceId: string) => {
+    const snapshot = await removeDevice(deviceId);
+    mutationVersion.current += 1;
+    setRooms(snapshot.rooms);
+    setDevices(snapshot.devices);
+    setAutomationEnabledState(snapshot.automationEnabled);
   }, []);
 
   const updateDeviceSettings = useCallback(
@@ -170,10 +221,17 @@ export function useHomeData() {
     rooms,
     devices,
     loading,
+    refreshing,
     error,
     refreshError,
     retry,
+    refreshHome,
     addDevice,
+    addRoom,
+    renameRoom,
+    deleteRoom,
+    reorderRooms,
+    deleteDevice,
     updateDeviceSettings,
     moveDevice,
     automationEnabled,

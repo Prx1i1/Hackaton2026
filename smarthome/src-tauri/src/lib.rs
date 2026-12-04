@@ -20,6 +20,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             home::get_home_snapshot,
             home::add_device,
+            home::add_room,
+            home::rename_room,
+            home::delete_room,
+            home::reorder_rooms,
+            home::delete_device,
             home::set_ai_automation,
             home::set_device_settings,
             model::record_action,

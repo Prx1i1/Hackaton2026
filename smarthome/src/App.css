@@ -300,6 +300,46 @@ h1 {
   gap: 14px;
 }
 
+.refresh-button,
+.edit-rooms-button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #dfe5dc;
+  border-radius: 10px;
+  color: #536157;
+  background: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.refresh-button:hover:not(:disabled),
+.edit-rooms-button:hover:not(:disabled) {
+  border-color: #b7c8b1;
+  background: #f4f7f1;
+}
+
+.refresh-button > span {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.refresh-button:disabled,
+.edit-rooms-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.refresh-button:focus-visible,
+.edit-rooms-button:focus-visible {
+  outline: 3px solid #9db98a;
+  outline-offset: 3px;
+}
+
 .add-device-button {
   min-height: 38px;
   display: inline-flex;
@@ -399,6 +439,30 @@ h1 {
   font-size: 11px;
 }
 
+.room-climate-strip {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.room-climate-strip > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #edf0e9;
+  border-radius: 8px;
+  color: #47634d;
+  background: #f8faf6;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.room-climate-strip > span > span {
+  color: #82927d;
+  font-size: 14px;
+}
+
 .device-list {
   border-top: 1px solid #f0f1ee;
   padding-top: 8px;
@@ -455,6 +519,44 @@ h1 {
   border: 1px solid #e8ebe5;
   border-radius: 15px;
   background: #fff;
+}
+
+.unassigned-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 16px;
+  padding: 14px 18px;
+  border: 1px dashed #d4dfd0;
+  border-radius: 13px;
+  background: #fbfcfa;
+}
+
+.unassigned-overview strong {
+  color: #43554a;
+  font-size: 12px;
+}
+
+.unassigned-overview p {
+  margin: 4px 0 0;
+  color: #879188;
+  font-size: 11px;
+}
+
+.unassigned-overview-devices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.unassigned-overview-devices span {
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: #59665d;
+  background: #f0f4eb;
+  font-size: 10px;
 }
 
 .message-card strong {
@@ -670,12 +772,35 @@ h1 {
     grid-template-columns: 1fr;
   }
 
+  .room-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 7px;
+  }
+
+  .refresh-button,
+  .edit-rooms-button,
+  .add-device-button {
+    min-height: 35px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
   .room-card {
     padding: 18px;
   }
 
   .message-card {
     align-items: flex-start;
+  }
+
+  .unassigned-overview {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .unassigned-overview-devices {
+    justify-content: flex-start;
   }
 
   .dashboard-footer {
@@ -771,7 +896,8 @@ h1 {
 
 :root[data-theme="dark"] .summary-card,
 :root[data-theme="dark"] .room-card,
-:root[data-theme="dark"] .message-card {
+:root[data-theme="dark"] .message-card,
+:root[data-theme="dark"] .unassigned-overview {
   border-color: #2e3a32;
   color: #e2e9e2;
   background: #1d2721;
@@ -780,7 +906,8 @@ h1 {
 :root[data-theme="dark"] .summary-label,
 :root[data-theme="dark"] .room-count,
 :root[data-theme="dark"] .room-card-meta,
-:root[data-theme="dark"] .message-card p {
+:root[data-theme="dark"] .message-card p,
+:root[data-theme="dark"] .unassigned-overview p {
   color: #a4b0a5;
 }
 
@@ -804,6 +931,43 @@ h1 {
 :root[data-theme="dark"] .room-card-count {
   color: #b6c1b8;
   background: #2b352e;
+}
+
+:root[data-theme="dark"] .unassigned-overview {
+  border-color: #3a4b3b;
+  background: #1d2721;
+}
+
+:root[data-theme="dark"] .unassigned-overview strong {
+  color: #d3ddd4;
+}
+
+:root[data-theme="dark"] .unassigned-overview-devices span {
+  color: #c5d0c7;
+  background: #2b382f;
+}
+
+:root[data-theme="dark"] .refresh-button,
+:root[data-theme="dark"] .edit-rooms-button {
+  border-color: #3a473d;
+  color: #c5d0c7;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .refresh-button:hover:not(:disabled),
+:root[data-theme="dark"] .edit-rooms-button:hover:not(:disabled) {
+  border-color: #60765d;
+  background: #2d3b30;
+}
+
+:root[data-theme="dark"] .room-climate-strip > span {
+  border-color: #344038;
+  color: #c7d7c0;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .room-climate-strip > span > span {
+  color: #a4b99e;
 }
 
 :root[data-theme="dark"] .device-list {

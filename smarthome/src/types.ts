@@ -1,7 +1,7 @@
 export type Room = {
   id: string;
   name: string;
-  icon?: string;
+  icon?: string | null;
   deviceIds: string[];
 };
 
@@ -9,7 +9,7 @@ export type Device = {
   id: string;
   name: string;
   type: string;
-  roomId: string;
+  roomId: string | null;
   status: string | boolean;
   settings: DeviceSettings;
 };
@@ -38,7 +38,7 @@ export type HomeSnapshot = {
 export type NewDevice = {
   name: string;
   type: string;
-  roomId: string;
+  roomId: string | null;
 };
 
 export type Appearance = "light" | "dark";

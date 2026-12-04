@@ -19,7 +19,9 @@ function isRoom(value: unknown): value is Room {
     typeof value.name === "string" &&
     Array.isArray(value.deviceIds) &&
     value.deviceIds.every((id) => typeof id === "string") &&
-    (value.icon === undefined || typeof value.icon === "string")
+    (value.icon === undefined ||
+      value.icon === null ||
+      typeof value.icon === "string")
   );
 }
 
@@ -29,7 +31,7 @@ function isDevice(value: unknown): value is Device {
     typeof value.id === "string" &&
     typeof value.name === "string" &&
     typeof value.type === "string" &&
-    typeof value.roomId === "string" &&
+    (typeof value.roomId === "string" || value.roomId === null) &&
     (typeof value.status === "string" || typeof value.status === "boolean") &&
     isDeviceSettings(value.settings)
   );
@@ -99,6 +101,46 @@ export async function createDevice(input: NewDevice): Promise<Device> {
   const result: unknown = await invoke("add_device", { input });
   if (!isDevice(result)) {
     throw new Error("The Tauri add-device command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function createRoom(name: string): Promise<Room> {
+  const result: unknown = await invoke("add_room", { name });
+  if (!isRoom(result)) {
+    throw new Error("The Tauri add-room command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function renameRoom(roomId: string, name: string): Promise<Room> {
+  const result: unknown = await invoke("rename_room", { roomId, name });
+  if (!isRoom(result)) {
+    throw new Error("The Tauri rename-room command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function removeRoom(roomId: string): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("delete_room", { roomId });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri delete-room command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function reorderRooms(roomIds: string[]): Promise<Room[]> {
+  const result: unknown = await invoke("reorder_rooms", { roomIds });
+  if (!Array.isArray(result) || !result.every(isRoom)) {
+    throw new Error("The Tauri reorder-rooms command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function removeDevice(deviceId: string): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("delete_device", { deviceId });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri delete-device command returned an unexpected response.");
   }
   return result;
 }

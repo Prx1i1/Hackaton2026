@@ -1,6 +1,6 @@
 import { Dialog } from "./Dialog";
 import { DeviceControls } from "./DeviceControls";
-import { DeviceTransferControl } from "./DeviceTransferControl";
+import { DeviceOptionsMenu } from "./DeviceOptionsMenu";
 import type { Device, DeviceSettingsUpdate, Room } from "../types";
 import { deviceIcon, isActive, roomIcon, statusLabel } from "../utils/devices";
 
@@ -14,6 +14,7 @@ type RoomDetailsDialogProps = {
     updates: DeviceSettingsUpdate,
   ) => Promise<void>;
   onMoveDevice: (deviceId: string, roomId: string) => Promise<void>;
+  onDeleteDevice: (deviceId: string) => Promise<void>;
 };
 
 export function RoomDetailsDialog({
@@ -23,6 +24,7 @@ export function RoomDetailsDialog({
   onClose,
   onUpdateDevice,
   onMoveDevice,
+  onDeleteDevice,
 }: RoomDetailsDialogProps) {
   const activeCount = devices.filter((device) => isActive(device.status)).length;
   const thermostat = devices.find(
@@ -90,13 +92,14 @@ export function RoomDetailsDialog({
                   <span />
                   {statusLabel(device.status)}
                 </span>
+                <DeviceOptionsMenu
+                  device={device}
+                  onDelete={onDeleteDevice}
+                  onMove={onMoveDevice}
+                  rooms={rooms}
+                />
               </div>
               <DeviceControls device={device} onSave={onUpdateDevice} />
-              <DeviceTransferControl
-                device={device}
-                onMove={onMoveDevice}
-                rooms={rooms}
-              />
             </article>
           ))}
         </div>

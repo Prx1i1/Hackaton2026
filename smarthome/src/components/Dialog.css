@@ -26,6 +26,317 @@
   width: min(100%, 900px);
 }
 
+.room-editor-dialog-panel {
+  width: min(100%, 820px);
+}
+
+.room-editor-intro {
+  margin: -7px 0 16px;
+  color: #78837a;
+  font-size: 12px;
+}
+
+.room-create-form,
+.room-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-create-form {
+  margin-bottom: 14px;
+}
+
+.room-create-form label {
+  flex: 1;
+}
+
+.room-create-form input,
+.room-rename-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 39px;
+  padding: 0 11px;
+  border: 1px solid #dfe5dc;
+  border-radius: 9px;
+  color: #28332b;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+.room-editor-error {
+  margin: 0 0 12px;
+  color: #b64f43;
+  font-size: 12px;
+}
+
+.room-editor-list {
+  display: grid;
+  gap: 10px;
+}
+
+.room-editor-item,
+.unassigned-devices-section {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #e8ece6;
+  border-radius: 12px;
+  background: #fafbf9;
+}
+
+.room-editor-room-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 38px;
+}
+
+.room-editor-title {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.room-editor-title h3 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-editor-title > span,
+.room-editor-empty {
+  color: #879188;
+  font-size: 10px;
+}
+
+.room-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-reorder-actions {
+  display: flex;
+  gap: 3px;
+}
+
+.room-reorder-actions button,
+.room-edit-action {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0 7px;
+  border: 1px solid #e1e7de;
+  border-radius: 7px;
+  color: #56665a;
+  background: #fff;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.room-edit-action {
+  font-weight: 600;
+}
+
+.room-edit-action.is-danger,
+.danger-button {
+  border-color: #f0d9d3;
+  color: #a74d41;
+  background: #fffaf8;
+}
+
+.room-reorder-actions button:disabled,
+.room-edit-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.room-rename-form {
+  flex: 1;
+}
+
+.room-rename-form .primary-button,
+.room-rename-form .secondary-button {
+  min-height: 35px;
+  padding: 0 10px;
+}
+
+.room-editor-devices {
+  display: grid;
+  gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #e9eee7;
+}
+
+.room-editor-device {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-editor-device .device-name {
+  min-width: 0;
+  flex: 1;
+  color: #59665d;
+  font-size: 11px;
+}
+
+.room-delete-confirmation {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #f0d9d3;
+  border-radius: 9px;
+  background: #fffaf8;
+}
+
+.room-delete-confirmation p,
+.device-options-panel > p {
+  margin: 0 0 9px;
+  color: #79564f;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.unassigned-devices-section {
+  margin-top: 14px;
+  background: #fff;
+}
+
+.unassigned-devices-section > p {
+  margin: 5px 0 0;
+  color: #879188;
+  font-size: 11px;
+}
+
+.unassigned-devices-section .room-editor-devices {
+  margin-top: 12px;
+}
+
+.device-options {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.device-options-button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e1e7de;
+  border-radius: 9px;
+  color: #56665a;
+  background: #fff;
+  cursor: pointer;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.device-options-button:hover,
+.room-reorder-actions button:hover:not(:disabled),
+.room-edit-action:hover:not(:disabled) {
+  border-color: #b7c8b1;
+  background: #f4f7f1;
+}
+
+.device-options-menu {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 5px);
+  right: 0;
+  width: 190px;
+  display: grid;
+  padding: 5px;
+  border: 1px solid #e3e9e1;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(27, 44, 32, 0.14);
+}
+
+.device-options-menu button {
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  color: #435248;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-size: 11px;
+}
+
+.device-options-menu button:hover:not(:disabled) {
+  background: #f1f5ee;
+}
+
+.device-options-menu button:disabled {
+  color: #a1aaa2;
+  cursor: not-allowed;
+}
+
+.device-options-menu .device-options-delete {
+  color: #a74d41;
+}
+
+.device-options-panel {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 5px);
+  right: 0;
+  width: min(270px, calc(100vw - 72px));
+  display: grid;
+  gap: 8px;
+  padding: 11px;
+  border: 1px solid #e3e9e1;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(27, 44, 32, 0.14);
+}
+
+.device-options-panel .transfer-form {
+  position: static;
+  width: auto;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.device-options-panel .transfer-actions {
+  margin-top: 2px;
+}
+
+.danger-button {
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid #f0d9d3;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.danger-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.options-error {
+  margin-top: 6px;
+}
+
+.device-options-button:focus-visible,
+.device-options-menu button:focus-visible,
+.room-reorder-actions button:focus-visible,
+.room-edit-action:focus-visible {
+  outline: 3px solid #9db98a;
+  outline-offset: 2px;
+}
+
 .room-dialog-summary {
   display: flex;
   align-items: center;
@@ -139,29 +450,6 @@
   margin: 5px 0 0;
   color: #879188;
   font-size: 12px;
-}
-
-.device-transfer {
-  margin-top: 15px;
-  padding-top: 12px;
-  border-top: 1px solid #edf0eb;
-}
-
-.transfer-open-button {
-  min-height: 34px;
-  padding: 0 10px;
-  border: 1px solid #dfe7dc;
-  border-radius: 8px;
-  color: #42644b;
-  background: #f7faf5;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.transfer-open-button:hover {
-  border-color: #9db898;
-  background: #eef5eb;
 }
 
 .transfer-form {
@@ -441,7 +729,7 @@
 
 .setting-slider input:focus-visible,
 .power-toggle:focus-visible,
-.transfer-open-button:focus-visible,
+.device-options-button:focus-visible,
 .transfer-form select:focus-visible {
   outline: 3px solid #9db98a;
   outline-offset: 3px;
@@ -515,21 +803,6 @@
   color: #a4b0a7;
 }
 
-:root[data-theme="dark"] .device-transfer {
-  border-color: #364239;
-}
-
-:root[data-theme="dark"] .transfer-open-button {
-  border-color: #3d4a40;
-  color: #c5d6c3;
-  background: #202a24;
-}
-
-:root[data-theme="dark"] .transfer-open-button:hover {
-  border-color: #60765d;
-  background: #2d3b30;
-}
-
 :root[data-theme="dark"] .transfer-form label {
   color: #c1ccc3;
 }
@@ -538,6 +811,77 @@
   border-color: #3d4a40;
   color: #e4ebe4;
   background: #18211b;
+}
+
+:root[data-theme="dark"] .room-editor-item,
+:root[data-theme="dark"] .unassigned-devices-section {
+  border-color: #364239;
+  background: #1a241e;
+}
+
+:root[data-theme="dark"] .room-editor-title > span,
+:root[data-theme="dark"] .room-editor-empty,
+:root[data-theme="dark"] .room-editor-intro,
+:root[data-theme="dark"] .unassigned-devices-section > p {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .room-editor-device .device-name {
+  color: #c1ccc3;
+}
+
+:root[data-theme="dark"] .room-editor-devices {
+  border-color: #364239;
+}
+
+:root[data-theme="dark"] .room-reorder-actions button,
+:root[data-theme="dark"] .room-edit-action,
+:root[data-theme="dark"] .device-options-button {
+  border-color: #3d4a40;
+  color: #c5d0c7;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .room-reorder-actions button:hover:not(:disabled),
+:root[data-theme="dark"] .room-edit-action:hover:not(:disabled),
+:root[data-theme="dark"] .device-options-button:hover {
+  border-color: #60765d;
+  background: #2d3b30;
+}
+
+:root[data-theme="dark"] .room-edit-action.is-danger,
+:root[data-theme="dark"] .danger-button {
+  border-color: #69433d;
+  color: #f0b5a8;
+  background: #302421;
+}
+
+:root[data-theme="dark"] .room-delete-confirmation {
+  border-color: #5a3d37;
+  background: #302421;
+}
+
+:root[data-theme="dark"] .room-delete-confirmation p,
+:root[data-theme="dark"] .device-options-panel > p {
+  color: #e4b7aa;
+}
+
+:root[data-theme="dark"] .device-options-menu,
+:root[data-theme="dark"] .device-options-panel {
+  border-color: #3d4a40;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .device-options-menu button {
+  color: #d3ddd4;
+}
+
+:root[data-theme="dark"] .device-options-menu button:hover:not(:disabled) {
+  background: #2d3b30;
+}
+
+:root[data-theme="dark"] .device-options-menu .device-options-delete {
+  color: #f0b5a8;
 }
 
 :root[data-theme="dark"] .dialog-close {
@@ -555,7 +899,9 @@
 }
 
 :root[data-theme="dark"] .device-form input,
-:root[data-theme="dark"] .device-form select {
+:root[data-theme="dark"] .device-form select,
+:root[data-theme="dark"] .room-create-form input,
+:root[data-theme="dark"] .room-rename-form input {
   border-color: #3d4a40;
   color: #e4ebe4;
   background: #18211b;
@@ -623,4 +969,21 @@
 
 :root[data-theme="dark"] .device-control-error {
   color: #f0b5a8;
+}
+
+@media (max-width: 520px) {
+  .room-editor-room-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .room-editor-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .room-create-form,
+  .room-rename-form {
+    flex-wrap: wrap;
+  }
 }

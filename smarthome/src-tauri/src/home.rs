@@ -19,7 +19,7 @@ pub struct Device {
     pub name: String,
     #[serde(rename = "type")]
     pub device_type: String,
-    pub room_id: String,
+    pub room_id: Option<String>,
     pub status: String,
     pub settings: DeviceSettings,
 }
@@ -60,7 +60,7 @@ pub struct NewDevice {
     pub name: String,
     #[serde(rename = "type")]
     pub device_type: String,
-    pub room_id: String,
+    pub room_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -75,6 +75,7 @@ struct HomeData {
     rooms: Vec<Room>,
     devices: Vec<Device>,
     next_device_id: u64,
+    next_room_id: u64,
     automation_enabled: bool,
 }
 
@@ -108,8 +109,15 @@ impl HomeData {
             return Err("Device type cannot be empty.".into());
         }
 
-        let Some(room_index) = self.rooms.iter().position(|room| room.id == input.room_id) else {
-            return Err("The selected room does not exist.".into());
+        let room_index = if let Some(room_id) = &input.room_id {
+            Some(
+                self.rooms
+                    .iter()
+                    .position(|room| &room.id == room_id)
+                    .ok_or_else(|| "The selected room does not exist.".to_string())?,
+            )
+        } else {
+            None
         };
 
         let settings = default_settings(device_type);
@@ -122,10 +130,95 @@ impl HomeData {
             settings,
         };
         self.next_device_id += 1;
-        self.rooms[room_index].device_ids.push(device.id.clone());
+        if let Some(room_index) = room_index {
+            self.rooms[room_index].device_ids.push(device.id.clone());
+        }
         self.devices.push(device.clone());
 
         Ok(device)
+    }
+
+    fn add_room(&mut self, name: String) -> Result<Room, String> {
+        let name = validate_room_name(&name, &self.rooms, None)?;
+        let room = Room {
+            id: format!("room-{}", self.next_room_id),
+            name,
+            icon: None,
+            device_ids: Vec::new(),
+        };
+        self.next_room_id += 1;
+        self.rooms.push(room.clone());
+        Ok(room)
+    }
+
+    fn rename_room(&mut self, room_id: &str, name: String) -> Result<Room, String> {
+        let index = self
+            .rooms
+            .iter()
+            .position(|room| room.id == room_id)
+            .ok_or_else(|| "The selected room does not exist.".to_string())?;
+        let name = validate_room_name(&name, &self.rooms, Some(room_id))?;
+        self.rooms[index].name = name;
+        Ok(self.rooms[index].clone())
+    }
+
+    fn delete_room(&mut self, room_id: &str) -> Result<HomeSnapshot, String> {
+        let index = self
+            .rooms
+            .iter()
+            .position(|room| room.id == room_id)
+            .ok_or_else(|| "The selected room does not exist.".to_string())?;
+        self.rooms.remove(index);
+        for device in &mut self.devices {
+            if device.room_id.as_deref() == Some(room_id) {
+                device.room_id = None;
+            }
+        }
+        Ok(self.snapshot())
+    }
+
+    fn reorder_rooms(&mut self, room_ids: Vec<String>) -> Result<Vec<Room>, String> {
+        if room_ids.len() != self.rooms.len()
+            || room_ids
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                != self.rooms.len()
+        {
+            return Err("The room order must contain every room exactly once.".into());
+        }
+
+        let mut reordered = Vec::with_capacity(self.rooms.len());
+        for room_id in room_ids {
+            let room = self
+                .rooms
+                .iter()
+                .find(|room| room.id == room_id)
+                .ok_or_else(|| "The room order contains an unknown room.".to_string())?;
+            reordered.push(room.clone());
+        }
+        self.rooms = reordered;
+        Ok(self.rooms.clone())
+    }
+
+    fn delete_device(&mut self, device_id: &str) -> Result<HomeSnapshot, String> {
+        let previous_count = self.devices.len();
+        self.devices.retain(|device| device.id != device_id);
+        if self.devices.len() == previous_count {
+            return Err("The selected device does not exist.".into());
+        }
+        for room in &mut self.rooms {
+            room.device_ids.retain(|id| id != device_id);
+        }
+        Ok(self.snapshot())
+    }
+
+    fn snapshot(&self) -> HomeSnapshot {
+        HomeSnapshot {
+            rooms: self.rooms.clone(),
+            devices: self.devices.clone(),
+            automation_enabled: self.automation_enabled,
+        }
     }
 
     fn prepare_device_update(
@@ -176,7 +269,7 @@ impl HomeData {
                     .current_humidity
                     .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
                 training_example = Some(TrainingExample {
-                    room_id: current.room_id.clone(),
+                    room_id: current.room_id.clone().unwrap_or_else(|| "default".into()),
                     temperature: f64::from(temperature),
                     humidity: f64::from(humidity),
                     target_temperature: f64::from(target_temperature),
@@ -209,7 +302,7 @@ impl HomeData {
             if !self.rooms.iter().any(|room| room.id == room_id) {
                 return Err("The selected room does not exist.".into());
             }
-            updated.room_id = room_id;
+            updated.room_id = Some(room_id);
         }
 
         updated.status = device_status(&updated.settings);
@@ -220,21 +313,20 @@ impl HomeData {
         let current = &self.devices[index];
         if current.room_id != updated.room_id {
             let device_id = current.id.clone();
-            let previous_room_id = current.room_id.clone();
-            if let Some(room) = self
-                .rooms
-                .iter_mut()
-                .find(|room| room.id == previous_room_id)
-            {
-                room.device_ids.retain(|id| id != &device_id);
+            if let Some(previous_room_id) = &current.room_id {
+                if let Some(room) = self
+                    .rooms
+                    .iter_mut()
+                    .find(|room| &room.id == previous_room_id)
+                {
+                    room.device_ids.retain(|id| id != &device_id);
+                }
             }
-            if let Some(room) = self
-                .rooms
-                .iter_mut()
-                .find(|room| room.id == updated.room_id)
-            {
-                if !room.device_ids.contains(&device_id) {
-                    room.device_ids.push(device_id);
+            if let Some(next_room_id) = &updated.room_id {
+                if let Some(room) = self.rooms.iter_mut().find(|room| &room.id == next_room_id) {
+                    if !room.device_ids.contains(&device_id) {
+                        room.device_ids.push(device_id);
+                    }
                 }
             }
         }
@@ -247,10 +339,12 @@ impl HomeData {
             .iter()
             .filter(|device| device.settings.power == Some(true))
             .filter_map(|device| {
-                device
-                    .settings
-                    .target_humidity
-                    .map(|humidity| (device.room_id.clone(), f32::from(humidity)))
+                device.room_id.as_ref().and_then(|room_id| {
+                    device
+                        .settings
+                        .target_humidity
+                        .map(|humidity| (room_id.clone(), f32::from(humidity)))
+                })
             })
             .collect();
 
@@ -268,8 +362,10 @@ impl HomeData {
                 *current_temperature = move_toward(*current_temperature, target_temperature, 0.3);
             }
 
-            let target_humidity = humidity_targets
-                .get(&device.room_id)
+            let target_humidity = device
+                .room_id
+                .as_ref()
+                .and_then(|room_id| humidity_targets.get(room_id))
                 .copied()
                 .unwrap_or(45.0);
             if let Some(current_humidity) = device.settings.current_humidity.as_mut() {
@@ -285,6 +381,9 @@ impl HomeData {
             if device.settings.target_temperature.is_none() || device.settings.power != Some(true) {
                 continue;
             }
+            let Some(room_id) = device.room_id.as_ref() else {
+                continue;
+            };
             let temperature = device
                 .settings
                 .current_temperature
@@ -294,7 +393,7 @@ impl HomeData {
                 .current_humidity
                 .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
             let prediction = crate::model::predict_temperature(
-                device.room_id.clone(),
+                room_id.clone(),
                 f64::from(temperature),
                 f64::from(humidity),
             )?;
@@ -317,6 +416,24 @@ impl HomeData {
 
 fn move_toward(current: f32, target: f32, max_step: f32) -> f32 {
     current + (target - current).clamp(-max_step, max_step)
+}
+
+fn validate_room_name(
+    name: &str,
+    rooms: &[Room],
+    except_id: Option<&str>,
+) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() || name.len() > 80 {
+        return Err("Room name must be between 1 and 80 characters.".into());
+    }
+    if rooms
+        .iter()
+        .any(|room| Some(room.id.as_str()) != except_id && room.name.eq_ignore_ascii_case(name))
+    {
+        return Err("A room with this name already exists.".into());
+    }
+    Ok(name.to_string())
 }
 
 fn default_settings(device_type: &str) -> DeviceSettings {
@@ -404,7 +521,7 @@ fn seed_home() -> HomeData {
             id: "device-1".into(),
             name: "Sofa Lamp".into(),
             device_type: "light".into(),
-            room_id: "living-room".into(),
+            room_id: Some("living-room".into()),
             status: "on".into(),
             settings: DeviceSettings {
                 power: Some(true),
@@ -416,7 +533,7 @@ fn seed_home() -> HomeData {
             id: "device-2".into(),
             name: "Living Room Thermostat".into(),
             device_type: "thermostat".into(),
-            room_id: "living-room".into(),
+            room_id: Some("living-room".into()),
             status: "on".into(),
             settings: DeviceSettings {
                 power: Some(true),
@@ -430,7 +547,7 @@ fn seed_home() -> HomeData {
             id: "device-3".into(),
             name: "Island Pendant".into(),
             device_type: "light".into(),
-            room_id: "kitchen".into(),
+            room_id: Some("kitchen".into()),
             status: "off".into(),
             settings: DeviceSettings {
                 power: Some(false),
@@ -442,7 +559,7 @@ fn seed_home() -> HomeData {
             id: "device-4".into(),
             name: "Coffee Maker Plug".into(),
             device_type: "switch".into(),
-            room_id: "kitchen".into(),
+            room_id: Some("kitchen".into()),
             status: "on".into(),
             settings: DeviceSettings {
                 power: Some(true),
@@ -453,7 +570,7 @@ fn seed_home() -> HomeData {
             id: "device-5".into(),
             name: "Bedside Lamp".into(),
             device_type: "light".into(),
-            room_id: "bedroom".into(),
+            room_id: Some("bedroom".into()),
             status: "off".into(),
             settings: DeviceSettings {
                 power: Some(false),
@@ -465,7 +582,7 @@ fn seed_home() -> HomeData {
             id: "device-6".into(),
             name: "Bedroom Climate".into(),
             device_type: "thermostat".into(),
-            room_id: "bedroom".into(),
+            room_id: Some("bedroom".into()),
             status: "on".into(),
             settings: DeviceSettings {
                 power: Some(true),
@@ -479,7 +596,7 @@ fn seed_home() -> HomeData {
             id: "device-7".into(),
             name: "Desk Speaker".into(),
             device_type: "speaker".into(),
-            room_id: "office".into(),
+            room_id: Some("office".into()),
             status: "on".into(),
             settings: DeviceSettings {
                 power: Some(true),
@@ -490,7 +607,7 @@ fn seed_home() -> HomeData {
             id: "device-8".into(),
             name: "Bedroom Blinds".into(),
             device_type: "blinds".into(),
-            room_id: "bedroom".into(),
+            room_id: Some("bedroom".into()),
             status: "on".into(),
             settings: DeviceSettings {
                 power: Some(true),
@@ -502,7 +619,7 @@ fn seed_home() -> HomeData {
             id: "device-9".into(),
             name: "Bedroom Humidifier".into(),
             device_type: "humidifier".into(),
-            room_id: "bedroom".into(),
+            room_id: Some("bedroom".into()),
             status: "off".into(),
             settings: DeviceSettings {
                 power: Some(false),
@@ -516,6 +633,7 @@ fn seed_home() -> HomeData {
         rooms,
         devices,
         next_device_id: 10,
+        next_room_id: 1,
         automation_enabled: false,
     }
 }
@@ -531,11 +649,7 @@ pub fn get_home_snapshot(state: State<'_, HomeState>) -> Result<HomeSnapshot, St
         data.apply_temperature_predictions()?;
     }
 
-    Ok(HomeSnapshot {
-        rooms: data.rooms.clone(),
-        devices: data.devices.clone(),
-        automation_enabled: data.automation_enabled,
-    })
+    Ok(data.snapshot())
 }
 
 #[tauri::command]
@@ -545,6 +659,61 @@ pub fn add_device(input: NewDevice, state: State<'_, HomeState>) -> Result<Devic
         .lock()
         .map_err(|_| "Home data is temporarily unavailable.".to_string())?
         .add_device(input)
+}
+
+#[tauri::command]
+pub fn add_room(name: String, state: State<'_, HomeState>) -> Result<Room, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?
+        .add_room(name)
+}
+
+#[tauri::command]
+pub fn rename_room(
+    room_id: String,
+    name: String,
+    state: State<'_, HomeState>,
+) -> Result<Room, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?
+        .rename_room(&room_id, name)
+}
+
+#[tauri::command]
+pub fn delete_room(room_id: String, state: State<'_, HomeState>) -> Result<HomeSnapshot, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?
+        .delete_room(&room_id)
+}
+
+#[tauri::command]
+pub fn reorder_rooms(
+    room_ids: Vec<String>,
+    state: State<'_, HomeState>,
+) -> Result<Vec<Room>, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?
+        .reorder_rooms(room_ids)
+}
+
+#[tauri::command]
+pub fn delete_device(
+    device_id: String,
+    state: State<'_, HomeState>,
+) -> Result<HomeSnapshot, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?
+        .delete_device(&device_id)
 }
 
 #[tauri::command]
@@ -587,11 +756,7 @@ pub fn set_ai_automation(
     }
 
     data.automation_enabled = enabled;
-    Ok(HomeSnapshot {
-        rooms: data.rooms.clone(),
-        devices: data.devices.clone(),
-        automation_enabled: data.automation_enabled,
-    })
+    Ok(data.snapshot())
 }
 
 #[cfg(test)]
@@ -608,7 +773,7 @@ mod tests {
             for device_id in &room.device_ids {
                 let device = home.devices.iter().find(|device| &device.id == device_id);
                 assert!(device.is_some());
-                assert_eq!(device.unwrap().room_id, room.id);
+                assert_eq!(device.unwrap().room_id, Some(room.id.clone()));
             }
         }
     }
@@ -620,7 +785,7 @@ mod tests {
             .add_device(NewDevice {
                 name: "Hall Light".into(),
                 device_type: "light".into(),
-                room_id: "living-room".into(),
+                room_id: Some("living-room".into()),
             })
             .unwrap();
         assert_eq!(device.id, "device-10");
@@ -635,7 +800,7 @@ mod tests {
         let result = home.add_device(NewDevice {
             name: "Unknown Room Light".into(),
             device_type: "light".into(),
-            room_id: "missing-room".into(),
+            room_id: Some("missing-room".into()),
         });
 
         assert!(result.is_err());
@@ -659,7 +824,7 @@ mod tests {
 
         assert!(!home.rooms[0].device_ids.iter().any(|id| id == "device-1"));
         assert!(home.rooms[2].device_ids.iter().any(|id| id == "device-1"));
-        assert_eq!(home.devices[0].room_id, "bedroom");
+        assert_eq!(home.devices[0].room_id.as_deref(), Some("bedroom"));
     }
 
     #[test]
@@ -675,7 +840,85 @@ mod tests {
 
         assert!(result.is_err());
         assert!(home.rooms[0].device_ids.iter().any(|id| id == "device-1"));
-        assert_eq!(home.devices[0].room_id, "living-room");
+        assert_eq!(home.devices[0].room_id.as_deref(), Some("living-room"));
+    }
+
+    #[test]
+    fn adding_device_without_room_keeps_it_unassigned() {
+        let mut home = seed_home();
+        let device = home
+            .add_device(NewDevice {
+                name: "Unassigned Sensor".into(),
+                device_type: "sensor".into(),
+                room_id: None,
+            })
+            .unwrap();
+
+        assert_eq!(device.room_id, None);
+        assert_eq!(home.devices.len(), 10);
+        assert!(home
+            .rooms
+            .iter()
+            .all(|room| !room.device_ids.contains(&device.id)));
+    }
+
+    #[test]
+    fn deleting_room_preserves_its_devices_as_unassigned() {
+        let mut home = seed_home();
+
+        let snapshot = home.delete_room("kitchen").unwrap();
+
+        assert_eq!(snapshot.rooms.len(), 3);
+        assert!(snapshot.rooms.iter().all(|room| room.id != "kitchen"));
+        let coffee_maker = snapshot
+            .devices
+            .iter()
+            .find(|device| device.id == "device-4")
+            .unwrap();
+        assert_eq!(coffee_maker.room_id, None);
+        assert!(snapshot
+            .devices
+            .iter()
+            .any(|device| device.id == "device-4"));
+    }
+
+    #[test]
+    fn room_editor_operations_add_rename_and_reorder_rooms() {
+        let mut home = seed_home();
+        let created = home.add_room("  Sun Room  ".into()).unwrap();
+        assert_eq!(created.name, "Sun Room");
+
+        let renamed = home.rename_room(&created.id, "Garden Room".into()).unwrap();
+        assert_eq!(renamed.name, "Garden Room");
+
+        let room_ids = vec![
+            "office".into(),
+            "bedroom".into(),
+            "kitchen".into(),
+            "living-room".into(),
+            created.id,
+        ];
+        let reordered = home.reorder_rooms(room_ids).unwrap();
+        assert_eq!(reordered[0].id, "office");
+        assert_eq!(reordered[4].name, "Garden Room");
+    }
+
+    #[test]
+    fn room_name_and_order_validation_reject_invalid_updates() {
+        let mut home = seed_home();
+        assert!(home.add_room(" living room ".into()).is_err());
+        assert!(home.reorder_rooms(vec!["living-room".into()]).is_err());
+        assert_eq!(home.rooms.len(), 4);
+    }
+
+    #[test]
+    fn deleting_device_removes_it_from_the_home_and_room() {
+        let mut home = seed_home();
+
+        let snapshot = home.delete_device("device-1").unwrap();
+
+        assert_eq!(snapshot.devices.len(), 8);
+        assert!(!snapshot.rooms[0].device_ids.contains(&"device-1".into()));
     }
 
     #[test]

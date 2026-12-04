@@ -1,7 +1,3 @@
-use std::collections::HashMap;
-use std::fs;
-use std::path::PathBuf;
-use serde::{Deserialize, Serialize};
 use rill_ml::{
     models::{LinearRegression, LinearRegressionConfig},
     optim::{Optimizer, SgdConfig},
@@ -9,8 +5,15 @@ use rill_ml::{
     preprocessing::StandardScaler,
     OnlineRegressor,
 };
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
 
 const FEATURE_COUNT: usize = 2;
+const DEFAULT_SAMPLE_WEIGHT: u16 = 1;
+const USER_ACTION_WEIGHT: u16 = 64;
+const MAX_SAMPLE_WEIGHT: u16 = 128;
 
 fn build_features(temp: f64, humidity: f64) -> Vec<f64> {
     vec![temp, humidity]
@@ -20,6 +23,12 @@ fn build_features(temp: f64, humidity: f64) -> Vec<f64> {
 struct Sample {
     features: Vec<f64>,
     target: f64,
+    #[serde(default = "default_sample_weight")]
+    weight: u16,
+}
+
+fn default_sample_weight() -> u16 {
+    DEFAULT_SAMPLE_WEIGHT
 }
 
 // ========== Bazowy zbiór danych dla jednego pomieszczenia ==========
@@ -60,6 +69,7 @@ fn base_samples() -> Vec<Sample> {
         .map(|&(t, h, set)| Sample {
             features: build_features(t, h),
             target: set,
+            weight: DEFAULT_SAMPLE_WEIGHT,
         })
         .collect()
 }
@@ -90,21 +100,28 @@ impl RoomModel {
     /// Odtworzenie modelu z podanego zestawu próbek (używane przy inicjalizacji i resecie)
     fn from_samples(samples: Vec<Sample>) -> Self {
         let mut room = RoomModel::new();
-        for s in &samples {
-            let _ = room.pipeline.learn(&s.features, s.target);
+        for sample in &samples {
+            for _ in 0..sample.weight.clamp(1, MAX_SAMPLE_WEIGHT) {
+                let _ = room.pipeline.learn(&sample.features, sample.target);
+            }
         }
         room.samples = samples;
         room
     }
 
-    fn learn(&mut self, features: &[f64], target: f64) -> Result<(), String> {
+    fn learn(&mut self, features: &[f64], target: f64, weight: u16) -> Result<(), String> {
+        let weight = weight.clamp(1, MAX_SAMPLE_WEIGHT);
+        for _ in 0..weight {
+            self.pipeline
+                .learn(features, target)
+                .map_err(|e| format!("Błąd uczenia: {:?}", e))?;
+        }
         self.samples.push(Sample {
             features: features.to_vec(),
             target,
+            weight,
         });
-        self.pipeline
-            .learn(features, target)
-            .map_err(|e| format!("Błąd uczenia: {:?}", e))
+        Ok(())
     }
 
     fn predict_raw(&self, features: &[f64]) -> Result<f64, String> {
@@ -146,17 +163,12 @@ impl ModelManager {
             .rooms
             .entry(room_id.to_string())
             .or_insert_with(|| RoomModel::from_samples(base_samples()));
-        room.learn(&features, user_setpoint)?;
+        room.learn(&features, user_setpoint, USER_ACTION_WEIGHT)?;
         self.save_to_disk();
         Ok(())
     }
 
-    pub fn predict_setpoint(
-        &self,
-        room_id: &str,
-        temp: f64,
-        humidity: f64,
-    ) -> Result<f64, String> {
+    pub fn predict_setpoint(&self, room_id: &str, temp: f64, humidity: f64) -> Result<f64, String> {
         let features = build_features(temp, humidity);
 
         let own = match self.rooms.get(room_id) {
@@ -280,12 +292,17 @@ use std::sync::{Mutex, OnceLock};
 static MANAGER: OnceLock<Mutex<ModelManager>> = OnceLock::new();
 
 pub fn init_model(data_dir: PathBuf) {
-    println!("Inicjalizacja ModelManager z katalogiem danych: {:?}", data_dir);
+    println!(
+        "Inicjalizacja ModelManager z katalogiem danych: {:?}",
+        data_dir
+    );
     MANAGER.get_or_init(|| Mutex::new(ModelManager::new(data_dir)));
 }
 
 fn get_manager() -> &'static Mutex<ModelManager> {
-    MANAGER.get().expect("ModelManager nie został zainicjalizowany")
+    MANAGER
+        .get()
+        .expect("ModelManager nie został zainicjalizowany")
 }
 
 // ========== Polecenia Tauri ==========
@@ -330,4 +347,29 @@ pub fn reset_all_datasets() -> Result<(), String> {
         .lock()
         .map_err(|e| e.to_string())?
         .reset_all_to_base()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_training_samples_default_to_one_weight() {
+        let sample: Sample =
+            serde_json::from_str(r#"{"features":[20.0,45.0],"target":22.0}"#).unwrap();
+        assert_eq!(sample.weight, DEFAULT_SAMPLE_WEIGHT);
+    }
+
+    #[test]
+    fn manually_set_temperature_is_recorded_with_high_weight() {
+        let features = build_features(20.0, 45.0);
+        let mut room = RoomModel::from_samples(base_samples());
+        let before = room.predict_raw(&features).unwrap();
+        room.learn(&features, 29.0, USER_ACTION_WEIGHT).unwrap();
+        let after = room.predict_raw(&features).unwrap();
+
+        assert_eq!(room.samples.last().unwrap().weight, USER_ACTION_WEIGHT);
+        assert!(after > before);
+        assert!((29.0 - after) < (29.0 - before));
+    }
 }

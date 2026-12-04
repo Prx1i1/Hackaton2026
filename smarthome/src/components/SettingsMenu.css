@@ -48,47 +48,49 @@
   text-transform: uppercase;
 }
 
-.settings-panel fieldset {
-  display: grid;
-  gap: 5px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.appearance-option {
+.appearance-toggle-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px;
-  border-radius: 8px;
+  justify-content: space-between;
+  gap: 12px;
   color: #3c4840;
-  cursor: pointer;
   font-size: 12px;
 }
 
-.appearance-option:hover {
-  background: #f4f6f1;
+.appearance-toggle {
+  width: 42px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid #cbd5c9;
+  border-radius: 99px;
+  background: #e8eee5;
+  cursor: pointer;
+  transition: background 150ms ease;
 }
 
-.appearance-option input {
-  accent-color: #476d52;
-}
-
-.appearance-swatch {
+.appearance-toggle > span {
   width: 16px;
   height: 16px;
-  border: 1px solid #c9d0c8;
-  border-radius: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(27, 44, 32, 0.2);
+  transition: transform 150ms ease;
 }
 
-.light-swatch {
-  background: linear-gradient(135deg, #fff 50%, #e8eee5 50%);
+.appearance-toggle.is-dark {
+  border-color: #54745b;
+  background: #476d52;
 }
 
-.dark-swatch {
-  border-color: #394840;
-  background: linear-gradient(135deg, #1d2822 50%, #53675a 50%);
+.appearance-toggle.is-dark > span {
+  transform: translateX(17px);
+}
+
+.appearance-toggle:focus-visible {
+  outline: 3px solid #9db98a;
+  outline-offset: 3px;
 }
 
 .settings-error {
@@ -116,8 +118,7 @@
 }
 
 :root[data-theme="dark"] .settings-menu > summary:hover,
-:root[data-theme="dark"] .settings-menu[open] > summary,
-:root[data-theme="dark"] .appearance-option:hover {
+:root[data-theme="dark"] .settings-menu[open] > summary {
   background: #2b382f;
 }
 
@@ -125,6 +126,16 @@
   color: #a4b0a7;
 }
 
-:root[data-theme="dark"] .appearance-option {
+:root[data-theme="dark"] .appearance-toggle-row {
   color: #e0e8e1;
+}
+
+:root[data-theme="dark"] .appearance-toggle {
+  border-color: #53665a;
+  background: #36443a;
+}
+
+:root[data-theme="dark"] .appearance-toggle.is-dark {
+  border-color: #8db18a;
+  background: #71946f;
 }

@@ -10,6 +10,11 @@ type RoomCardProps = {
 
 export function RoomCard({ room, devices, onSelectRoom }: RoomCardProps) {
   const activeCount = devices.filter((device) => isActive(device.status)).length;
+  const climateDevice = devices.find(
+    (device) =>
+      device.settings.currentTemperature !== undefined ||
+      device.settings.currentHumidity !== undefined,
+  );
 
   return (
     <article
@@ -37,6 +42,20 @@ export function RoomCard({ room, devices, onSelectRoom }: RoomCardProps) {
       <p className="room-card-meta">
         {activeCount > 0 ? `${activeCount} active` : "All quiet"}
       </p>
+      <div className="room-climate-strip" aria-label="Room climate">
+        <span>
+          <span aria-hidden="true">⌁</span>
+          {climateDevice?.settings.currentTemperature !== undefined
+            ? `${climateDevice.settings.currentTemperature.toFixed(1)}°C`
+            : "—°C"}
+        </span>
+        <span>
+          <span aria-hidden="true">◌</span>
+          {climateDevice?.settings.currentHumidity !== undefined
+            ? `${climateDevice.settings.currentHumidity}%`
+            : "—%"}
+        </span>
+      </div>
       <div className="device-list">
         {devices.map((device) => (
           <div className="device-row" key={device.id}>

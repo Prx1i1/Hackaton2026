@@ -19,22 +19,21 @@ export function SettingsMenu({
       </summary>
       <div className="settings-panel">
         <p className="settings-title">Appearance</p>
-        <fieldset>
-          <legend className="visually-hidden">Choose appearance</legend>
-          {(["light", "dark"] as const).map((theme) => (
-            <label className="appearance-option" key={theme}>
-              <input
-                checked={appearance === theme}
-                name="appearance"
-                onChange={() => onAppearanceChange(theme)}
-                type="radio"
-                value={theme}
-              />
-              <span className={`appearance-swatch ${theme}-swatch`} />
-              <span>{theme === "light" ? "Light mode" : "Dark mode"}</span>
-            </label>
-          ))}
-        </fieldset>
+        <div className="appearance-toggle-row">
+          <span>{appearance === "dark" ? "Dark mode" : "Light mode"}</span>
+          <button
+            aria-checked={appearance === "dark"}
+            aria-label="Toggle dark mode"
+            className={`appearance-toggle${appearance === "dark" ? " is-dark" : ""}`}
+            onClick={() =>
+              onAppearanceChange(appearance === "dark" ? "light" : "dark")
+            }
+            role="switch"
+            type="button"
+          >
+            <span />
+          </button>
+        </div>
         {nativeThemeError && (
           <p className="settings-error" role="status">
             {nativeThemeError}

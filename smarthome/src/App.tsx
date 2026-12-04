@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AddDeviceDialog } from "./components/AddDeviceDialog";
 import { AiAutomationToggle } from "./components/AiAutomationToggle";
 import { RoomCard } from "./components/RoomCard";
+import { RoomEditorDialog } from "./components/RoomEditorDialog";
 import { RoomDetailsDialog } from "./components/RoomDetailsDialog";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { useAppearance } from "./hooks/useAppearance";
@@ -17,8 +18,15 @@ function App() {
     loading,
     error,
     refreshError,
+    refreshing,
     retry,
+    refreshHome,
     addDevice,
+    addRoom,
+    renameRoom,
+    deleteRoom,
+    reorderRooms,
+    deleteDevice,
     updateDeviceSettings,
     moveDevice,
     automationEnabled,
@@ -28,9 +36,11 @@ function App() {
   } = useHomeData();
   const { appearance, setAppearance, nativeThemeError } = useAppearance();
   const [addingDevice, setAddingDevice] = useState(false);
+  const [editingRooms, setEditingRooms] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
 
   const activeDevices = devices.filter((device) => isActive(device.status)).length;
+  const unassignedDevices = devices.filter((device) => device.roomId === null);
   const devicesById = new Map(devices.map((device) => [device.id, device]));
   const currentSelectedRoom = selectedRoom
     ? rooms.find((room) => room.id === selectedRoom.id) ?? selectedRoom
@@ -132,6 +142,23 @@ function App() {
               <h2>Rooms</h2>
             </div>
             <div className="room-actions">
+              <button
+                className="refresh-button"
+                disabled={loading || refreshing || Boolean(error)}
+                onClick={refreshHome}
+                type="button"
+              >
+                <span aria-hidden="true">↻</span>
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              <button
+                className="edit-rooms-button"
+                disabled={loading || Boolean(error)}
+                onClick={() => setEditingRooms(true)}
+                type="button"
+              >
+                Edit rooms
+              </button>
               {!loading && !error && (
                 <span className="room-count">
                   {rooms.length} {rooms.length === 1 ? "room" : "rooms"}
@@ -139,13 +166,9 @@ function App() {
               )}
               <button
                 className="add-device-button"
-                disabled={loading || Boolean(error) || rooms.length === 0}
+                disabled={loading || Boolean(error)}
                 onClick={() => setAddingDevice(true)}
-                title={
-                  rooms.length === 0
-                    ? "Add a room before adding devices"
-                    : "Add a device"
-                }
+                title="Add a device; room assignment is optional"
                 type="button"
               >
                 <span aria-hidden="true">+</span>
@@ -183,7 +206,7 @@ function App() {
               <span className="empty-icon">⌂</span>
               <div>
                 <strong>No rooms yet</strong>
-                <p>Add a room in your smart home backend to get started.</p>
+                <p>Add a room from Edit rooms, or keep devices unassigned.</p>
               </div>
             </div>
           )}
@@ -205,6 +228,22 @@ function App() {
               })}
             </div>
           )}
+          {!loading && !error && unassignedDevices.length > 0 && (
+            <div className="unassigned-overview">
+              <div>
+                <strong>
+                  {unassignedDevices.length} unassigned{" "}
+                  {unassignedDevices.length === 1 ? "device" : "devices"}
+                </strong>
+                <p>They are safe and ready to be assigned from Edit rooms.</p>
+              </div>
+              <div className="unassigned-overview-devices">
+                {unassignedDevices.map((device) => (
+                  <span key={device.id}>{device.name}</span>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
         <footer className="dashboard-footer">
           <span>MADE FOR A MORE THOUGHTFUL HOME</span>
@@ -221,6 +260,25 @@ function App() {
           rooms={rooms}
         />
       )}
+      {editingRooms && (
+        <RoomEditorDialog
+          devices={devices}
+          onAddRoom={async (name) => {
+            await addRoom(name);
+          }}
+          onClose={() => setEditingRooms(false)}
+          onDeleteDevice={deleteDevice}
+          onDeleteRoom={deleteRoom}
+          onMoveDevice={async (deviceId, roomId) => {
+            await moveDevice(deviceId, roomId);
+          }}
+          onRenameRoom={async (roomId, name) => {
+            await renameRoom(roomId, name);
+          }}
+          onReorderRooms={reorderRooms}
+          rooms={rooms}
+        />
+      )}
       {currentSelectedRoom && (
         <RoomDetailsDialog
           devices={selectedRoomDevices}
@@ -228,6 +286,7 @@ function App() {
           onMoveDevice={async (deviceId, roomId) => {
             await moveDevice(deviceId, roomId);
           }}
+          onDeleteDevice={deleteDevice}
           onUpdateDevice={async (deviceId, updates) => {
             await updateDeviceSettings(deviceId, updates);
           }}
