@@ -14,6 +14,9 @@ const DEVICE_TYPES = [
   "thermostat",
   "humidifier",
   "blinds",
+  "co2 sensor",
+  "smoke detector",
+  "water leak sensor",
   "speaker",
   "lock",
 ];

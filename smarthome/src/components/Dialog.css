@@ -85,6 +85,18 @@
   background: #fafbf9;
 }
 
+.room-editor-item.is-drop-target,
+.unassigned-devices-section.is-drop-target {
+  border-color: #6b9772;
+  background: #f0f7ef;
+  box-shadow: inset 0 0 0 1px #6b9772;
+}
+
+.room-editor-item.is-dragging,
+.room-editor-device.is-dragging {
+  opacity: 0.5;
+}
+
 .room-editor-room-heading {
   display: flex;
   align-items: center;
@@ -106,6 +118,21 @@
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.room-drag-handle {
+  flex: 0 0 auto;
+  padding: 2px 4px;
+  border: 0;
+  color: #78867b;
+  background: transparent;
+  cursor: grab;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.room-drag-handle:active {
+  cursor: grabbing;
 }
 
 .room-editor-title > span,
@@ -178,6 +205,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.room-editor-device[draggable="true"] {
+  cursor: grab;
+}
+
+.room-editor-device[draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .room-editor-device .device-name {
@@ -346,6 +381,119 @@
   border: 1px solid #e8ece6;
   border-radius: 13px;
   background: #fafbf9;
+}
+
+.temperature-history {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #e8ece6;
+  border-radius: 12px;
+  background: #fafbf9;
+}
+
+.temperature-history-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.temperature-history-heading h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.temperature-history-heading p {
+  margin: 4px 0 0;
+  color: #879188;
+  font-size: 10px;
+}
+
+.history-current-reading {
+  color: #486c4e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.temperature-chart {
+  position: relative;
+  margin-top: 14px;
+  padding: 0 0 20px 34px;
+}
+
+.temperature-chart-svg {
+  width: 100%;
+  height: 170px;
+  overflow: visible;
+}
+
+.temperature-chart-svg line {
+  stroke: #e5ebe2;
+  stroke-dasharray: 4 5;
+  stroke-width: 1;
+}
+
+.temperature-chart-svg polyline {
+  fill: none;
+  stroke: #557a59;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.temperature-chart-svg circle {
+  fill: #557a59;
+}
+
+.chart-max-label,
+.chart-min-label {
+  position: absolute;
+  left: 0;
+  color: #879188;
+  font-size: 9px;
+}
+
+.chart-max-label {
+  top: 8px;
+}
+
+.chart-min-label {
+  top: 145px;
+}
+
+.temperature-chart-time-labels {
+  display: flex;
+  justify-content: space-between;
+  color: #879188;
+  font-size: 9px;
+}
+
+.history-message {
+  margin: 12px 0 0;
+  color: #879188;
+  font-size: 11px;
+}
+
+.history-error {
+  color: #a44f43;
+}
+
+.sensor-reading-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.sensor-reading-list > span {
+  padding: 5px 7px;
+  border: 1px solid #e4eae1;
+  border-radius: 7px;
+  color: #526b55;
+  background: #f7faf5;
+  font-size: 9px;
+  font-weight: 600;
 }
 
 .room-dialog-icon {
@@ -774,6 +922,7 @@
 }
 
 :root[data-theme="dark"] .room-dialog-summary,
+:root[data-theme="dark"] .temperature-history,
 :root[data-theme="dark"] .room-appliance-card {
   border-color: #364239;
   background: #1a241e;
@@ -785,13 +934,39 @@
 
 :root[data-theme="dark"] .room-summary-stat span,
 :root[data-theme="dark"] .room-appliance-heading > span,
-:root[data-theme="dark"] .appliance-heading > div > span {
+:root[data-theme="dark"] .appliance-heading > div > span,
+:root[data-theme="dark"] .temperature-history-heading p,
+:root[data-theme="dark"] .history-message,
+:root[data-theme="dark"] .temperature-chart-time-labels,
+:root[data-theme="dark"] .chart-max-label,
+:root[data-theme="dark"] .chart-min-label {
   color: #a4b0a7;
 }
 
 :root[data-theme="dark"] .room-summary-stat strong,
-:root[data-theme="dark"] .appliance-heading h4 {
+:root[data-theme="dark"] .appliance-heading h4,
+:root[data-theme="dark"] .temperature-history-heading h3 {
   color: #dce5dc;
+}
+
+:root[data-theme="dark"] .history-current-reading {
+  color: #b7d1a2;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg line {
+  stroke: #3a473d;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg polyline,
+:root[data-theme="dark"] .temperature-chart-svg circle {
+  stroke: #a6c39d;
+  fill: #a6c39d;
+}
+
+:root[data-theme="dark"] .sensor-reading-list > span {
+  border-color: #3d4a40;
+  color: #c5d6c3;
+  background: #202a24;
 }
 
 :root[data-theme="dark"] .room-empty-state {
@@ -817,6 +992,16 @@
 :root[data-theme="dark"] .unassigned-devices-section {
   border-color: #364239;
   background: #1a241e;
+}
+
+:root[data-theme="dark"] .room-editor-item.is-drop-target,
+:root[data-theme="dark"] .unassigned-devices-section.is-drop-target {
+  border-color: #89b893;
+  background: #223327;
+}
+
+:root[data-theme="dark"] .room-drag-handle {
+  color: #a4b0a7;
 }
 
 :root[data-theme="dark"] .room-editor-title > span,

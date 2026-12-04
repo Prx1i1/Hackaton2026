@@ -22,6 +22,10 @@ export type DeviceSettings = {
   position?: number;
   currentTemperature?: number;
   currentHumidity?: number;
+  currentCo2?: number;
+  smokeDetected?: boolean;
+  waterLeakDetected?: boolean;
+  batteryLevel?: number;
 };
 
 export type DeviceSettingsUpdate = Pick<
@@ -39,6 +43,13 @@ export type NewDevice = {
   name: string;
   type: string;
   roomId: string | null;
+};
+
+export type TemperatureSample = {
+  roomId: string;
+  recordedAt: number;
+  temperature: number;
+  humidity: number;
 };
 
 export type Appearance = "light" | "dark";

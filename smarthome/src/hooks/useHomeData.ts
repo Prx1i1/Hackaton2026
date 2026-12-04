@@ -171,7 +171,7 @@ export function useHomeData() {
   );
 
   const moveDevice = useCallback(
-    async (deviceId: string, roomId: string) => {
+    async (deviceId: string, roomId: string | null) => {
       const currentDevice = devices.find((device) => device.id === deviceId);
       if (!currentDevice) throw new Error("The selected device no longer exists.");
 

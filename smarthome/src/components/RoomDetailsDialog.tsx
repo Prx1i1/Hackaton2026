@@ -1,6 +1,8 @@
 import { Dialog } from "./Dialog";
 import { DeviceControls } from "./DeviceControls";
 import { DeviceOptionsMenu } from "./DeviceOptionsMenu";
+import { SafetyAlerts } from "./SafetyAlerts";
+import { TemperatureHistory } from "./TemperatureHistory";
 import type { Device, DeviceSettingsUpdate, Room } from "../types";
 import { deviceIcon, isActive, roomIcon, statusLabel } from "../utils/devices";
 
@@ -65,6 +67,9 @@ export function RoomDetailsDialog({
         )}
       </div>
 
+      <SafetyAlerts devices={devices} roomId={room.id} rooms={rooms} />
+      <TemperatureHistory roomId={room.id} />
+
       <div className="room-appliance-heading">
         <h3>Appliances</h3>
         <span>Controls update the mock home immediately</span>
@@ -99,6 +104,30 @@ export function RoomDetailsDialog({
                   rooms={rooms}
                 />
               </div>
+              {(device.settings.currentCo2 !== undefined ||
+                device.settings.smokeDetected !== undefined ||
+                device.settings.waterLeakDetected !== undefined ||
+                device.settings.batteryLevel !== undefined) && (
+                <div className="sensor-reading-list">
+                  {device.settings.currentCo2 !== undefined && (
+                    <span>CO₂ {device.settings.currentCo2} ppm</span>
+                  )}
+                  {device.settings.smokeDetected !== undefined && (
+                    <span>
+                      Smoke {device.settings.smokeDetected ? "detected" : "clear"}
+                    </span>
+                  )}
+                  {device.settings.waterLeakDetected !== undefined && (
+                    <span>
+                      Leak{" "}
+                      {device.settings.waterLeakDetected ? "detected" : "clear"}
+                    </span>
+                  )}
+                  {device.settings.batteryLevel !== undefined && (
+                    <span>Battery {device.settings.batteryLevel}%</span>
+                  )}
+                </div>
+              )}
               <DeviceControls device={device} onSave={onUpdateDevice} />
             </article>
           ))}

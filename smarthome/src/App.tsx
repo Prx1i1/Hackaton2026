@@ -4,6 +4,7 @@ import { AiAutomationToggle } from "./components/AiAutomationToggle";
 import { RoomCard } from "./components/RoomCard";
 import { RoomEditorDialog } from "./components/RoomEditorDialog";
 import { RoomDetailsDialog } from "./components/RoomDetailsDialog";
+import { SafetyAlerts } from "./components/SafetyAlerts";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { useAppearance } from "./hooks/useAppearance";
 import { useHomeData } from "./hooks/useHomeData";
@@ -104,6 +105,10 @@ function App() {
             <span className="home-shape">⌂</span>
           </div>
         </section>
+
+        {!loading && !error && (
+          <SafetyAlerts devices={devices} rooms={rooms} />
+        )}
 
         <section className="summary-grid" aria-label="Home summary">
           <article className="summary-card">

@@ -6,6 +6,7 @@ import type {
   HomeSnapshot,
   NewDevice,
   Room,
+  TemperatureSample,
 } from "../types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -66,7 +67,36 @@ function isDeviceSettings(value: unknown): value is DeviceSettings {
       (typeof value.currentHumidity === "number" &&
         Number.isInteger(value.currentHumidity) &&
         value.currentHumidity >= 0 &&
-        value.currentHumidity <= 100))
+        value.currentHumidity <= 100)) &&
+    (value.currentCo2 === undefined ||
+      (typeof value.currentCo2 === "number" &&
+        Number.isInteger(value.currentCo2) &&
+        value.currentCo2 >= 0 &&
+        value.currentCo2 <= 10_000)) &&
+    (value.smokeDetected === undefined ||
+      typeof value.smokeDetected === "boolean") &&
+    (value.waterLeakDetected === undefined ||
+      typeof value.waterLeakDetected === "boolean") &&
+    (value.batteryLevel === undefined ||
+      (typeof value.batteryLevel === "number" &&
+        Number.isInteger(value.batteryLevel) &&
+        value.batteryLevel >= 0 &&
+        value.batteryLevel <= 100))
+  );
+}
+
+function isTemperatureSample(value: unknown): value is TemperatureSample {
+  return (
+    isRecord(value) &&
+    typeof value.roomId === "string" &&
+    typeof value.recordedAt === "number" &&
+    Number.isInteger(value.recordedAt) &&
+    typeof value.temperature === "number" &&
+    Number.isFinite(value.temperature) &&
+    typeof value.humidity === "number" &&
+    Number.isInteger(value.humidity) &&
+    value.humidity >= 0 &&
+    value.humidity <= 100
   );
 }
 
@@ -94,6 +124,18 @@ export async function fetchHome(signal: AbortSignal): Promise<HomeSnapshot> {
     throw new Error("The Tauri home command returned an unexpected response.");
   }
 
+  return result;
+}
+
+export async function fetchTemperatureHistory(
+  roomId: string,
+): Promise<TemperatureSample[]> {
+  const result: unknown = await invoke("get_temperature_history", { roomId });
+  if (!Array.isArray(result) || !result.every(isTemperatureSample)) {
+    throw new Error(
+      "The Tauri temperature-history command returned an unexpected response.",
+    );
+  }
   return result;
 }
 
@@ -161,9 +203,13 @@ export async function setDeviceSettings(
 
 export async function transferDeviceToRoom(
   deviceId: string,
-  roomId: string,
+  roomId: string | null,
 ): Promise<Device> {
-  return setDeviceSettings(deviceId, { roomId });
+  const result: unknown = await invoke("move_device", { deviceId, roomId });
+  if (!isDevice(result)) {
+    throw new Error("The Tauri move-device command returned an unexpected response.");
+  }
+  return result;
 }
 
 export async function setAiAutomation(enabled: boolean): Promise<HomeSnapshot> {

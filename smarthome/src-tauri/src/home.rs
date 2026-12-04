@@ -1,7 +1,14 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::fs;
+use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
+
+const HISTORY_SAMPLE_INTERVAL_SECONDS: i64 = 60;
+const HISTORY_RETENTION_SECONDS: i64 = 7 * 24 * 60 * 60;
+const HISTORY_GRAPH_SECONDS: i64 = 24 * 60 * 60;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,6 +48,14 @@ pub struct DeviceSettings {
     pub current_temperature: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_humidity: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_co2: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub smoke_detected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub water_leak_detected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub battery_level: Option<u8>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -71,12 +86,23 @@ pub struct HomeSnapshot {
     pub automation_enabled: bool,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemperatureSample {
+    pub room_id: String,
+    pub recorded_at: i64,
+    pub temperature: f32,
+    pub humidity: u8,
+}
+
 struct HomeData {
     rooms: Vec<Room>,
     devices: Vec<Device>,
     next_device_id: u64,
     next_room_id: u64,
     automation_enabled: bool,
+    temperature_history: Vec<TemperatureSample>,
+    history_path: Option<PathBuf>,
 }
 
 struct TrainingExample {
@@ -96,6 +122,34 @@ impl Default for HomeState {
             data: Mutex::new(seed_home()),
         }
     }
+}
+
+impl HomeState {
+    pub fn initialize_history(&self, path: PathBuf) -> Result<(), String> {
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
+        if path.exists() {
+            let contents = fs::read_to_string(&path)
+                .map_err(|error| format!("Could not read temperature history: {error}"))?;
+            data.temperature_history = serde_json::from_str(&contents)
+                .map_err(|error| format!("Could not parse temperature history: {error}"))?;
+        }
+        let now = current_timestamp()?;
+        data.temperature_history
+            .retain(|sample| sample.recorded_at >= now - HISTORY_RETENTION_SECONDS);
+        data.history_path = Some(path);
+        Ok(())
+    }
+}
+
+fn current_timestamp() -> Result<i64, String> {
+    let duration = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| format!("System clock is before the Unix epoch: {error}"))?;
+    i64::try_from(duration.as_secs())
+        .map_err(|error| format!("System timestamp is out of range: {error}"))
 }
 
 impl HomeData {
@@ -213,12 +267,92 @@ impl HomeData {
         Ok(self.snapshot())
     }
 
+    fn move_device(&mut self, device_id: &str, room_id: Option<String>) -> Result<Device, String> {
+        if let Some(room_id) = &room_id {
+            if !self.rooms.iter().any(|room| room.id == *room_id) {
+                return Err("The selected room does not exist.".into());
+            }
+        }
+        let index = self
+            .devices
+            .iter()
+            .position(|device| device.id == device_id)
+            .ok_or_else(|| "The selected device does not exist.".to_string())?;
+        let mut updated = self.devices[index].clone();
+        updated.room_id = room_id;
+        self.commit_device_update(index, updated.clone());
+        Ok(updated)
+    }
+
     fn snapshot(&self) -> HomeSnapshot {
         HomeSnapshot {
             rooms: self.rooms.clone(),
             devices: self.devices.clone(),
             automation_enabled: self.automation_enabled,
         }
+    }
+
+    fn record_climate_history(&mut self, recorded_at: i64) -> Result<(), String> {
+        let mut new_samples = Vec::new();
+        for room in &self.rooms {
+            let Some(device) = self.devices.iter().find(|device| {
+                device.room_id.as_deref() == Some(room.id.as_str())
+                    && device.settings.current_temperature.is_some()
+                    && device.settings.current_humidity.is_some()
+            }) else {
+                continue;
+            };
+            let last_sample_at = self
+                .temperature_history
+                .iter()
+                .filter(|sample| sample.room_id == room.id)
+                .map(|sample| sample.recorded_at)
+                .max();
+            if last_sample_at
+                .is_some_and(|last| recorded_at - last < HISTORY_SAMPLE_INTERVAL_SECONDS)
+            {
+                continue;
+            }
+            let temperature = device
+                .settings
+                .current_temperature
+                .ok_or_else(|| "Current temperature reading is unavailable.".to_string())?;
+            let humidity = device
+                .settings
+                .current_humidity
+                .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
+            new_samples.push(TemperatureSample {
+                room_id: room.id.clone(),
+                recorded_at,
+                temperature,
+                humidity,
+            });
+        }
+
+        if new_samples.is_empty() {
+            return Ok(());
+        }
+        self.temperature_history
+            .retain(|sample| sample.recorded_at >= recorded_at - HISTORY_RETENTION_SECONDS);
+        self.temperature_history.extend(new_samples);
+        if let Some(path) = &self.history_path {
+            let contents = serde_json::to_vec(&self.temperature_history)
+                .map_err(|error| format!("Could not encode temperature history: {error}"))?;
+            fs::write(path, contents)
+                .map_err(|error| format!("Could not save temperature history: {error}"))?;
+        }
+        Ok(())
+    }
+
+    fn temperature_history(&self, room_id: &str, since: i64) -> Vec<TemperatureSample> {
+        let mut samples: Vec<_> = self
+            .temperature_history
+            .iter()
+            .filter(|sample| sample.room_id == room_id && sample.recorded_at >= since)
+            .cloned()
+            .collect();
+        samples.sort_by_key(|sample| sample.recorded_at);
+        samples
     }
 
     fn prepare_device_update(
@@ -349,28 +483,39 @@ impl HomeData {
             .collect();
 
         for device in &mut self.devices {
-            if device.settings.target_temperature.is_none() {
-                continue;
+            if let Some(target_temperature) = device.settings.target_temperature {
+                let target_temperature = if device.settings.power == Some(true) {
+                    target_temperature
+                } else {
+                    20.0
+                };
+                if let Some(current_temperature) = device.settings.current_temperature.as_mut() {
+                    *current_temperature =
+                        move_toward(*current_temperature, target_temperature, 0.3);
+                }
+
+                let target_humidity = device
+                    .room_id
+                    .as_ref()
+                    .and_then(|room_id| humidity_targets.get(room_id))
+                    .copied()
+                    .unwrap_or(45.0);
+                if let Some(current_humidity) = device.settings.current_humidity.as_mut() {
+                    *current_humidity =
+                        move_toward(f32::from(*current_humidity), target_humidity, 1.0).round()
+                            as u8;
+                }
             }
 
-            let target_temperature = if device.settings.power == Some(true) {
-                device.settings.target_temperature.unwrap_or(20.0)
-            } else {
-                20.0
-            };
-            if let Some(current_temperature) = device.settings.current_temperature.as_mut() {
-                *current_temperature = move_toward(*current_temperature, target_temperature, 0.3);
-            }
-
-            let target_humidity = device
-                .room_id
-                .as_ref()
-                .and_then(|room_id| humidity_targets.get(room_id))
-                .copied()
-                .unwrap_or(45.0);
-            if let Some(current_humidity) = device.settings.current_humidity.as_mut() {
-                *current_humidity =
-                    move_toward(f32::from(*current_humidity), target_humidity, 1.0).round() as u8;
+            if let Some(current_co2) = device.settings.current_co2.as_mut() {
+                let baseline = if device.room_id.as_deref() == Some("office") {
+                    900.0
+                } else {
+                    650.0
+                };
+                *current_co2 = move_toward(f32::from(*current_co2), baseline, 2.0)
+                    .round()
+                    .clamp(400.0, 5_000.0) as u16;
             }
         }
     }
@@ -455,6 +600,24 @@ fn default_settings(device_type: &str) -> DeviceSettings {
             target_humidity: Some(45),
             ..Default::default()
         },
+        "co2 sensor" | "air quality sensor" => DeviceSettings {
+            power: Some(true),
+            current_co2: Some(650),
+            battery_level: Some(100),
+            ..Default::default()
+        },
+        "smoke detector" => DeviceSettings {
+            power: Some(true),
+            smoke_detected: Some(false),
+            battery_level: Some(100),
+            ..Default::default()
+        },
+        "water leak sensor" => DeviceSettings {
+            power: Some(true),
+            water_leak_detected: Some(false),
+            battery_level: Some(100),
+            ..Default::default()
+        },
         "blind" | "blinds" | "curtain" => DeviceSettings {
             power: Some(true),
             position: Some(35),
@@ -483,8 +646,21 @@ fn device_status(settings: &DeviceSettings) -> String {
     "unavailable".into()
 }
 
+fn append_seeded_device(rooms: &mut [Room], devices: &mut Vec<Device>, device: Device) {
+    let room_id = device
+        .room_id
+        .as_ref()
+        .expect("seeded devices must be assigned to a room");
+    let room = rooms
+        .iter_mut()
+        .find(|room| &room.id == room_id)
+        .expect("seeded device room must exist");
+    room.device_ids.push(device.id.clone());
+    devices.push(device);
+}
+
 fn seed_home() -> HomeData {
-    let rooms = vec![
+    let mut rooms = vec![
         Room {
             id: "living-room".into(),
             name: "Living Room".into(),
@@ -516,7 +692,7 @@ fn seed_home() -> HomeData {
         },
     ];
 
-    let devices = vec![
+    let mut devices = vec![
         Device {
             id: "device-1".into(),
             name: "Sofa Lamp".into(),
@@ -629,12 +805,106 @@ fn seed_home() -> HomeData {
         },
     ];
 
+    for (id, name, room_id, temperature, humidity) in [
+        ("device-10", "Kitchen Thermostat", "kitchen", 20.0, 46),
+        ("device-11", "Office Thermostat", "office", 21.2, 42),
+    ] {
+        append_seeded_device(
+            &mut rooms,
+            &mut devices,
+            Device {
+                id: id.into(),
+                name: name.into(),
+                device_type: "thermostat".into(),
+                room_id: Some(room_id.into()),
+                status: "on".into(),
+                settings: DeviceSettings {
+                    power: Some(true),
+                    target_temperature: Some(21.0),
+                    current_temperature: Some(temperature),
+                    current_humidity: Some(humidity),
+                    ..Default::default()
+                },
+            },
+        );
+    }
+
+    for (id, name, room_id, co2) in [
+        ("device-12", "Living Room CO2 Sensor", "living-room", 720),
+        ("device-13", "Kitchen CO2 Sensor", "kitchen", 820),
+        ("device-14", "Bedroom CO2 Sensor", "bedroom", 650),
+        ("device-15", "Office CO2 Sensor", "office", 1_120),
+    ] {
+        append_seeded_device(
+            &mut rooms,
+            &mut devices,
+            Device {
+                id: id.into(),
+                name: name.into(),
+                device_type: "co2 sensor".into(),
+                room_id: Some(room_id.into()),
+                status: "on".into(),
+                settings: DeviceSettings {
+                    power: Some(true),
+                    current_co2: Some(co2),
+                    battery_level: Some(100),
+                    ..Default::default()
+                },
+            },
+        );
+    }
+
+    for (id, name, room_id) in [
+        ("device-16", "Living Room Smoke Detector", "living-room"),
+        ("device-17", "Kitchen Smoke Detector", "kitchen"),
+        ("device-18", "Bedroom Smoke Detector", "bedroom"),
+        ("device-19", "Office Smoke Detector", "office"),
+    ] {
+        append_seeded_device(
+            &mut rooms,
+            &mut devices,
+            Device {
+                id: id.into(),
+                name: name.into(),
+                device_type: "smoke detector".into(),
+                room_id: Some(room_id.into()),
+                status: "on".into(),
+                settings: DeviceSettings {
+                    power: Some(true),
+                    smoke_detected: Some(false),
+                    battery_level: Some(100),
+                    ..Default::default()
+                },
+            },
+        );
+    }
+
+    append_seeded_device(
+        &mut rooms,
+        &mut devices,
+        Device {
+            id: "device-20".into(),
+            name: "Kitchen Water Leak Sensor".into(),
+            device_type: "water leak sensor".into(),
+            room_id: Some("kitchen".into()),
+            status: "on".into(),
+            settings: DeviceSettings {
+                power: Some(true),
+                water_leak_detected: Some(false),
+                battery_level: Some(100),
+                ..Default::default()
+            },
+        },
+    );
+
     HomeData {
         rooms,
         devices,
-        next_device_id: 10,
+        next_device_id: 21,
         next_room_id: 1,
         automation_enabled: false,
+        temperature_history: Vec::new(),
+        history_path: None,
     }
 }
 
@@ -644,12 +914,30 @@ pub fn get_home_snapshot(state: State<'_, HomeState>) -> Result<HomeSnapshot, St
         .data
         .lock()
         .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
+    let now = current_timestamp()?;
     data.advance_simulation();
     if data.automation_enabled {
         data.apply_temperature_predictions()?;
     }
+    data.record_climate_history(now)?;
 
     Ok(data.snapshot())
+}
+
+#[tauri::command]
+pub fn get_temperature_history(
+    room_id: String,
+    state: State<'_, HomeState>,
+) -> Result<Vec<TemperatureSample>, String> {
+    let data = state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
+    if !data.rooms.iter().any(|room| room.id == room_id) {
+        return Err("The selected room does not exist.".into());
+    }
+    let since = current_timestamp()? - HISTORY_GRAPH_SECONDS;
+    Ok(data.temperature_history(&room_id, since))
 }
 
 #[tauri::command]
@@ -717,6 +1005,19 @@ pub fn delete_device(
 }
 
 #[tauri::command]
+pub fn move_device(
+    device_id: String,
+    room_id: Option<String>,
+    state: State<'_, HomeState>,
+) -> Result<Device, String> {
+    state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?
+        .move_device(&device_id, room_id)
+}
+
+#[tauri::command]
 pub fn set_device_settings(
     device_id: String,
     updates: DeviceSettingsUpdate,
@@ -768,7 +1069,7 @@ mod tests {
         let home = seed_home();
 
         assert_eq!(home.rooms.len(), 4);
-        assert_eq!(home.devices.len(), 9);
+        assert_eq!(home.devices.len(), 20);
         for room in &home.rooms {
             for device_id in &room.device_ids {
                 let device = home.devices.iter().find(|device| &device.id == device_id);
@@ -788,7 +1089,7 @@ mod tests {
                 room_id: Some("living-room".into()),
             })
             .unwrap();
-        assert_eq!(device.id, "device-10");
+        assert_eq!(device.id, "device-21");
         assert_eq!(device.status, "off");
         assert!(home.rooms[0].device_ids.contains(&device.id));
         assert!(home.devices.iter().any(|item| item.id == device.id));
@@ -804,7 +1105,7 @@ mod tests {
         });
 
         assert!(result.is_err());
-        assert_eq!(home.devices.len(), 9);
+        assert_eq!(home.devices.len(), 20);
     }
 
     #[test]
@@ -844,6 +1145,19 @@ mod tests {
     }
 
     #[test]
+    fn moving_device_to_unassigned_removes_room_membership() {
+        let mut home = seed_home();
+
+        let moved = home.move_device("device-1", None).unwrap();
+
+        assert_eq!(moved.room_id, None);
+        assert!(home
+            .rooms
+            .iter()
+            .all(|room| !room.device_ids.contains(&"device-1".into())));
+    }
+
+    #[test]
     fn adding_device_without_room_keeps_it_unassigned() {
         let mut home = seed_home();
         let device = home
@@ -855,7 +1169,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(device.room_id, None);
-        assert_eq!(home.devices.len(), 10);
+        assert_eq!(home.devices.len(), 21);
         assert!(home
             .rooms
             .iter()
@@ -917,7 +1231,7 @@ mod tests {
 
         let snapshot = home.delete_device("device-1").unwrap();
 
-        assert_eq!(snapshot.devices.len(), 8);
+        assert_eq!(snapshot.devices.len(), 19);
         assert!(!snapshot.rooms[0].device_ids.contains(&"device-1".into()));
     }
 
@@ -949,6 +1263,37 @@ mod tests {
             .unwrap();
         assert_eq!(bedroom.settings.current_temperature, Some(18.8));
         assert_eq!(bedroom.settings.current_humidity, Some(60));
+    }
+
+    #[test]
+    fn climate_history_is_sampled_minutely_for_each_room() {
+        let mut home = seed_home();
+
+        home.record_climate_history(1_000).unwrap();
+        home.record_climate_history(1_059).unwrap();
+        assert_eq!(home.temperature_history.len(), 4);
+
+        home.record_climate_history(1_060).unwrap();
+        assert_eq!(home.temperature_history.len(), 8);
+        assert_eq!(home.temperature_history("kitchen", 0).len(), 2);
+    }
+
+    #[test]
+    fn every_room_has_co2_and_smoke_sensors() {
+        let home = seed_home();
+
+        for room in &home.rooms {
+            assert!(home.devices.iter().any(|device| {
+                device.room_id.as_deref() == Some(room.id.as_str())
+                    && device.device_type == "co2 sensor"
+                    && device.settings.current_co2.is_some()
+            }));
+            assert!(home.devices.iter().any(|device| {
+                device.room_id.as_deref() == Some(room.id.as_str())
+                    && device.device_type == "smoke detector"
+                    && device.settings.smoke_detected == Some(false)
+            }));
+        }
     }
 
     #[test]

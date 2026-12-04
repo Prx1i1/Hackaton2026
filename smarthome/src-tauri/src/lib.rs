@@ -13,18 +13,23 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .expect("Nie można uzyskać katalogu danych aplikacji");
-            std::fs::create_dir_all(&data_dir).ok();
+            std::fs::create_dir_all(&data_dir)?;
+            app.state::<home::HomeState>()
+                .initialize_history(data_dir.join("temperature_history.json"))
+                .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error))?;
             model::init_model(data_dir);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             home::get_home_snapshot,
+            home::get_temperature_history,
             home::add_device,
             home::add_room,
             home::rename_room,
             home::delete_room,
             home::reorder_rooms,
             home::delete_device,
+            home::move_device,
             home::set_ai_automation,
             home::set_device_settings,
             model::record_action,
