@@ -1,50 +1,192 @@
 import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { AddDeviceDialog } from "./components/AddDeviceDialog";
+import { DeviceDetailsDialog } from "./components/DeviceDetailsDialog";
+import { RoomCard } from "./components/RoomCard";
+import { SettingsMenu } from "./components/SettingsMenu";
+import { useAppearance } from "./hooks/useAppearance";
+import { useHomeData } from "./hooks/useHomeData";
+import type { Device } from "./types";
+import { isActive } from "./utils/devices";
 import "./App.css";
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  const { rooms, devices, loading, error, retry, addDevice } = useHomeData();
+  const { appearance, setAppearance, nativeThemeError } = useAppearance();
+  const [addingDevice, setAddingDevice] = useState(false);
+  const [selectedDevice, setSelectedDevice] = useState<Device | null>(null);
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  const activeDevices = devices.filter((device) => isActive(device.status)).length;
+  const devicesById = new Map(devices.map((device) => [device.id, device]));
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="Haven home">
+          <span className="brand-mark">H</span>
+          <span>
+            haven<span className="brand-period">.</span>
+          </span>
+        </a>
+        <div className="topbar-right">
+          <span className="topbar-label">HOME OVERVIEW</span>
+          <span className={`connection-indicator${error ? " is-error" : ""}`}>
+            <span className="connection-dot" />
+            {loading ? "Connecting" : error ? "Connection issue" : "Connected"}
+          </span>
+          <SettingsMenu
+            appearance={appearance}
+            nativeThemeError={nativeThemeError}
+            onAppearanceChange={setAppearance}
+          />
+        </div>
+      </header>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+      <main className="dashboard">
+        <section className="welcome">
+          <div>
+            <p className="eyebrow">YOUR SMART HOME</p>
+            <h1>Everything in its place.</h1>
+            <p className="welcome-copy">
+              A little overview of what’s happening around your home.
+            </p>
+          </div>
+          <div className="welcome-art" aria-hidden="true">
+            <span className="sun-shape" />
+            <span className="home-shape">⌂</span>
+          </div>
+        </section>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+        <section className="summary-grid" aria-label="Home summary">
+          <article className="summary-card">
+            <span className="summary-icon room-summary-icon">⌂</span>
+            <div>
+              <span className="summary-label">Rooms</span>
+              <strong>{loading ? "—" : rooms.length}</strong>
+            </div>
+          </article>
+          <article className="summary-card">
+            <span className="summary-icon device-summary-icon">◇</span>
+            <div>
+              <span className="summary-label">Devices</span>
+              <strong>{loading ? "—" : devices.length}</strong>
+            </div>
+          </article>
+          <article className="summary-card">
+            <span className="summary-icon active-summary-icon">✳</span>
+            <div>
+              <span className="summary-label">Active now</span>
+              <strong>{loading ? "—" : activeDevices}</strong>
+            </div>
+          </article>
+        </section>
+
+        <section className="rooms-section">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">YOUR SPACE</p>
+              <h2>Rooms</h2>
+            </div>
+            <div className="room-actions">
+              {!loading && !error && (
+                <span className="room-count">
+                  {rooms.length} {rooms.length === 1 ? "room" : "rooms"}
+                </span>
+              )}
+              <button
+                className="add-device-button"
+                disabled={loading || Boolean(error) || rooms.length === 0}
+                onClick={() => setAddingDevice(true)}
+                title={
+                  rooms.length === 0
+                    ? "Add a room before adding devices"
+                    : "Add a device"
+                }
+                type="button"
+              >
+                <span aria-hidden="true">+</span>
+                Add device
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="message-card error-card" role="alert">
+              <div>
+                <strong>We couldn’t reach your home.</strong>
+                <p>{error}</p>
+              </div>
+              <button className="retry-button" onClick={retry} type="button">
+                Try again
+              </button>
+            </div>
+          )}
+
+          {loading && (
+            <div className="room-grid" aria-label="Loading rooms">
+              {[0, 1, 2].map((item) => (
+                <div className="room-card skeleton-card" key={item}>
+                  <span className="skeleton skeleton-icon" />
+                  <span className="skeleton skeleton-title" />
+                  <span className="skeleton skeleton-line" />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!loading && !error && rooms.length === 0 && (
+            <div className="message-card empty-card">
+              <span className="empty-icon">⌂</span>
+              <div>
+                <strong>No rooms yet</strong>
+                <p>Add a room in your smart home backend to get started.</p>
+              </div>
+            </div>
+          )}
+
+          {!loading && !error && rooms.length > 0 && (
+            <div className="room-grid">
+              {rooms.map((room) => {
+                const roomDevices = room.deviceIds
+                  .map((id) => devicesById.get(id))
+                  .filter((device): device is Device => device !== undefined);
+                return (
+                  <RoomCard
+                    devices={roomDevices}
+                    key={room.id}
+                    onSelectDevice={setSelectedDevice}
+                    room={room}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </section>
+        <footer className="dashboard-footer">
+          <span>MADE FOR A MORE THOUGHTFUL HOME</span>
+          <span>
+            HAVEN <span className="brand-period">●</span>
+          </span>
+        </footer>
+      </main>
+
+      {addingDevice && (
+        <AddDeviceDialog
+          onClose={() => setAddingDevice(false)}
+          onCreate={addDevice}
+          rooms={rooms}
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
+      )}
+      {selectedDevice && (
+        <DeviceDetailsDialog
+          device={selectedDevice}
+          onClose={() => setSelectedDevice(null)}
+          roomName={
+            rooms.find((room) => room.id === selectedDevice.roomId)?.name ??
+            "Unknown room"
+          }
+        />
+      )}
+    </div>
   );
 }
 

@@ -1,0 +1,275 @@
+.dialog-backdrop {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(23, 33, 27, 0.43);
+  backdrop-filter: blur(3px);
+}
+
+.dialog-panel {
+  width: min(100%, 430px);
+  max-height: min(90vh, 680px);
+  overflow: auto;
+  padding: 23px;
+  border: 1px solid #e5e9e1;
+  border-radius: 18px;
+  color: #242d29;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(17, 29, 21, 0.25);
+  animation: dialog-appear 150ms ease-out;
+}
+
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.dialog-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+
+.dialog-close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  color: #7d8980;
+  background: #f3f5f1;
+  cursor: pointer;
+  font-size: 23px;
+  line-height: 1;
+}
+
+.dialog-close:hover {
+  color: #334d3c;
+  background: #eaf0e6;
+}
+
+.device-form {
+  display: grid;
+  gap: 16px;
+}
+
+.device-form label {
+  display: grid;
+  gap: 7px;
+  color: #59665d;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.device-form input,
+.device-form select {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #dfe5dc;
+  border-radius: 9px;
+  outline: none;
+  color: #28332b;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+}
+
+.device-form input:focus,
+.device-form select:focus {
+  border-color: #7e9b7d;
+  box-shadow: 0 0 0 3px rgba(126, 155, 125, 0.15);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 5px;
+}
+
+.secondary-button,
+.primary-button {
+  min-height: 39px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.secondary-button {
+  border-color: #e1e6de;
+  color: #647168;
+  background: #fff;
+}
+
+.primary-button {
+  color: #fff;
+  background: #345b49;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: #284a39;
+}
+
+.primary-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.form-error {
+  margin: -4px 0 0;
+  color: #b64f43;
+  font-size: 12px;
+}
+
+.device-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 3px 0 22px;
+}
+
+.device-details-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  color: #557659;
+  background: #f0f4eb;
+  font-size: 27px;
+}
+
+.device-details-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 99px;
+  color: #777f79;
+  background: #f2f4f1;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.device-details-status > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a3aaa4;
+}
+
+.device-details-status.is-active {
+  color: #4f7653;
+  background: #eef5eb;
+}
+
+.device-details-status.is-active > span {
+  background: #72a275;
+}
+
+.device-properties {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border-top: 1px solid #edf0eb;
+}
+
+.device-properties > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf0eb;
+  font-size: 12px;
+}
+
+.device-properties dt {
+  color: #89938b;
+}
+
+.device-properties dd {
+  margin: 0;
+  color: #37433a;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+@keyframes dialog-appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+:root[data-theme="dark"] .dialog-panel {
+  border-color: #37443a;
+  color: #e5ebe5;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .dialog-close {
+  color: #bdc8be;
+  background: #2b382f;
+}
+
+:root[data-theme="dark"] .dialog-close:hover {
+  color: #edf4ed;
+  background: #35443a;
+}
+
+:root[data-theme="dark"] .device-form label {
+  color: #c1ccc3;
+}
+
+:root[data-theme="dark"] .device-form input,
+:root[data-theme="dark"] .device-form select {
+  border-color: #3d4a40;
+  color: #e4ebe4;
+  background: #18211b;
+}
+
+:root[data-theme="dark"] .secondary-button {
+  border-color: #3d4a40;
+  color: #c5d0c7;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .device-details-status,
+:root[data-theme="dark"] .device-details-status.is-active {
+  color: #bdd2b7;
+  background: #2c3b30;
+}
+
+:root[data-theme="dark"] .device-details-icon {
+  color: #c2d5b6;
+  background: #2d3b2e;
+}
+
+:root[data-theme="dark"] .device-properties,
+:root[data-theme="dark"] .device-properties > div {
+  border-color: #364239;
+}
+
+:root[data-theme="dark"] .device-properties dt {
+  color: #a0ada3;
+}
+
+:root[data-theme="dark"] .device-properties dd {
+  color: #e0e8e1;
+}
