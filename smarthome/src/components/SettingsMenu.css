@@ -1,0 +1,130 @@
+.settings-menu {
+  position: relative;
+}
+
+.settings-menu > summary {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e5e9e1;
+  border-radius: 12px;
+  color: #526357;
+  background: #fff;
+  cursor: pointer;
+  font-size: 18px;
+  list-style: none;
+  transition: background 150ms ease;
+}
+
+.settings-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-menu > summary:hover,
+.settings-menu[open] > summary {
+  background: #f0f4eb;
+}
+
+.settings-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 220px;
+  padding: 16px;
+  border: 1px solid #e4e9e1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(27, 44, 32, 0.13);
+}
+
+.settings-title {
+  margin: 0 0 10px;
+  color: #78827b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.settings-panel fieldset {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.appearance-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border-radius: 8px;
+  color: #3c4840;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.appearance-option:hover {
+  background: #f4f6f1;
+}
+
+.appearance-option input {
+  accent-color: #476d52;
+}
+
+.appearance-swatch {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #c9d0c8;
+  border-radius: 5px;
+}
+
+.light-swatch {
+  background: linear-gradient(135deg, #fff 50%, #e8eee5 50%);
+}
+
+.dark-swatch {
+  border-color: #394840;
+  background: linear-gradient(135deg, #1d2822 50%, #53675a 50%);
+}
+
+.settings-error {
+  margin: 10px 0 0;
+  color: #b65f4c;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+:root[data-theme="dark"] .settings-menu > summary,
+:root[data-theme="dark"] .settings-panel {
+  border-color: #344139;
+  color: #dce5dc;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .settings-menu > summary:hover,
+:root[data-theme="dark"] .settings-menu[open] > summary,
+:root[data-theme="dark"] .appearance-option:hover {
+  background: #2b382f;
+}
+
+:root[data-theme="dark"] .settings-title {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .appearance-option {
+  color: #e0e8e1;
+}

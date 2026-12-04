@@ -1,0 +1,25 @@
+.device-row {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.device-row:hover .device-name,
+.device-row:focus-visible .device-name {
+  color: #345b49;
+}
+
+.device-row:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid #9db98a;
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .device-row:hover .device-name,
+:root[data-theme="dark"] .device-row:focus-visible .device-name {
+  color: #b7d1a2;
+}
