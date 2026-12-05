@@ -38,39 +38,41 @@ export function RoomCard({
       role="button"
       tabIndex={0}
     >
-      <div className="room-card-top">
-        <span className="room-icon" aria-hidden="true">
-          {roomIcon(room)}
-        </span>
-        <span className="room-card-count">
-          {devices.length} {devices.length === 1 ? "device" : "devices"}
-        </span>
-      </div>
-      <h3>{room.name}</h3>
-      <p className="room-card-meta">
-        {activeCount > 0 ? `${activeCount} active` : "All quiet"}
-      </p>
-      <div className="room-ai-indicators">
-        <span className={`room-ai-indicator${heatingAiEnabled ? " is-enabled" : ""}`}>
-          Preference AI {heatingAiEnabled ? "on" : "off"}
-        </span>
-        <span className={`room-ai-indicator${lightingAiEnabled ? " is-enabled" : ""}`}>
-          Light AI {lightingAiEnabled ? "on" : "off"}
-        </span>
-      </div>
-      <div className="room-climate-strip" aria-label="Room climate">
-        <span>
-          <span aria-hidden="true">⌁</span>
-          {climateDevice?.settings.currentTemperature !== undefined
-            ? `${climateDevice.settings.currentTemperature.toFixed(1)}°C`
-            : "—°C"}
-        </span>
-        <span>
-          <span aria-hidden="true">◌</span>
-          {climateDevice?.settings.currentHumidity !== undefined
-            ? `${climateDevice.settings.currentHumidity}%`
-            : "—%"}
-        </span>
+      <div className="room-card-overview">
+        <div className="room-card-top">
+          <span className="room-icon" aria-hidden="true">
+            {roomIcon(room)}
+          </span>
+          <span className="room-card-count">
+            {devices.length} {devices.length === 1 ? "device" : "devices"}
+          </span>
+        </div>
+        <h3>{room.name}</h3>
+        <p className="room-card-meta">
+          {activeCount > 0 ? `${activeCount} active` : "All quiet"}
+        </p>
+        <div className="room-ai-indicators">
+          <span className={`room-ai-indicator${heatingAiEnabled ? " is-enabled" : ""}`}>
+            Preference AI {heatingAiEnabled ? "on" : "off"}
+          </span>
+          <span className={`room-ai-indicator${lightingAiEnabled ? " is-enabled" : ""}`}>
+            Light AI {lightingAiEnabled ? "on" : "off"}
+          </span>
+        </div>
+        <div className="room-climate-strip" aria-label="Room climate">
+          <span>
+            <span aria-hidden="true">⌁</span>
+            {climateDevice?.settings.currentTemperature !== undefined
+              ? `${climateDevice.settings.currentTemperature.toFixed(1)}°C`
+              : "—°C"}
+          </span>
+          <span>
+            <span aria-hidden="true">◌</span>
+            {climateDevice?.settings.currentHumidity !== undefined
+              ? `${climateDevice.settings.currentHumidity}%`
+              : "—%"}
+          </span>
+        </div>
       </div>
       <div className="device-list">
         {devices.map((device) => (

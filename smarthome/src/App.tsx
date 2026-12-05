@@ -80,15 +80,20 @@ function App() {
         .filter((device): device is Device => device !== undefined)
     : [];
   const connectionIssue = error || refreshError;
+  const currentDate = new Date();
+  const dateTimeValue = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(currentDate.getDate()).padStart(2, "0")}`;
+  const formattedDate = new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(currentDate);
 
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Haven home">
-          <span className="brand-mark">H</span>
-          <span>
-            haven<span className="brand-period">.</span>
-          </span>
+        <a className="brand" href="/" aria-label="Home dashboard">
+          <span className="brand-mark" aria-hidden="true">⌂</span>
         </a>
         <div className="topbar-right">
           <span className="topbar-label">HOME OVERVIEW</span>
@@ -105,15 +110,6 @@ function App() {
                   ? "Sync issue"
                   : "Connected"}
           </span>
-          <button
-            className="alert-history-button"
-            onClick={() => setShowSafetyHistory(true)}
-            type="button"
-          >
-            Alerts{ safety.activeAlerts.length > 0
-              ? ` · ${safety.activeAlerts.length}`
-              : ""}
-          </button>
           <AiAutomationToggle
             enabled={automationEnabled}
             error={automationError}
@@ -142,35 +138,40 @@ function App() {
       </header>
 
       <main className="dashboard">
-        <section className="welcome">
-          <div>
+        <section className="overview-banner" aria-label="Home overview">
+          <div className="overview-at-a-glance">
             <p className="eyebrow">YOUR SMART HOME</p>
-            <h1>Everything in its place.</h1>
-            <p className="welcome-copy">
-              A little overview of what’s happening around your home.
-              {!loading && ` Outside · ${outdoorTemperature.toFixed(1)}°C`}
-            </p>
+            <time className="overview-date" dateTime={dateTimeValue}>
+              {formattedDate}
+            </time>
+            <strong className="overview-time">{localTime}</strong>
+            <span className="overview-outdoor">
+              Outside <strong>{loading ? "—" : `${outdoorTemperature.toFixed(1)}°C`}</strong>
+            </span>
           </div>
-          <div className="welcome-art" aria-hidden="true">
-            <span className="sun-shape" />
-            <span className="home-shape">⌂</span>
+          <div className="overview-alerts">
+            {!loading && !error ? (
+              <SafetyAlerts
+                alerts={safety.activeAlerts}
+                events={safety.events}
+                notificationsEnabled={safety.notificationsEnabled}
+                notificationError={safety.notificationError}
+                onAcknowledge={safety.acknowledge}
+                onViewHistory={() => setShowSafetyHistory(true)}
+                onDisableNotifications={safety.disableNotifications}
+                onEnableNotifications={() => {
+                  void safety.enableNotifications();
+                }}
+                rooms={rooms}
+              />
+            ) : (
+              <div className="overview-safety-status">
+                <strong>Home safety</strong>
+                <span>{loading ? "Checking sensors…" : "Safety readings unavailable."}</span>
+              </div>
+            )}
           </div>
         </section>
-
-        {!loading && !error && (
-          <SafetyAlerts
-            alerts={safety.activeAlerts}
-            events={safety.events}
-            notificationsEnabled={safety.notificationsEnabled}
-            notificationError={safety.notificationError}
-            onAcknowledge={safety.acknowledge}
-            onDisableNotifications={safety.disableNotifications}
-            onEnableNotifications={() => {
-              void safety.enableNotifications();
-            }}
-            rooms={rooms}
-          />
-        )}
 
         <section className="summary-grid" aria-label="Home summary">
           <article className="summary-card">
@@ -195,20 +196,6 @@ function App() {
             </div>
           </article>
         </section>
-
-        <ScenesPanel
-          localTime={localTime}
-          onActivate={activateScene}
-          onCapture={captureScene}
-          onDelete={deleteScene}
-          pending={loading}
-          scenes={scenes}
-        />
-        <DemoScenarios
-          activeScenario={activeDemoScenario}
-          onChange={changeDemoScenario}
-          pending={loading}
-        />
 
         <section className="rooms-section">
           {refreshError && (
@@ -328,12 +315,19 @@ function App() {
             </div>
           )}
         </section>
-        <footer className="dashboard-footer">
-          <span>MADE FOR A MORE THOUGHTFUL HOME</span>
-          <span>
-            HAVEN <span className="brand-period">●</span>
-          </span>
-        </footer>
+        <ScenesPanel
+          localTime={localTime}
+          onActivate={activateScene}
+          onCapture={captureScene}
+          onDelete={deleteScene}
+          pending={loading}
+          scenes={scenes}
+        />
+        <DemoScenarios
+          activeScenario={activeDemoScenario}
+          onChange={changeDemoScenario}
+          pending={loading}
+        />
       </main>
 
       {addingDevice && (

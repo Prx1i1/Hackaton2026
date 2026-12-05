@@ -10,6 +10,7 @@ type SafetyAlertsProps = {
   notificationsEnabled: boolean;
   notificationError: string;
   onAcknowledge: (eventId: string) => void;
+  onViewHistory?: () => void;
   onEnableNotifications: () => void;
   onDisableNotifications: () => void;
 };
@@ -22,6 +23,7 @@ export function SafetyAlerts({
   notificationsEnabled,
   notificationError,
   onAcknowledge,
+  onViewHistory,
   onEnableNotifications,
   onDisableNotifications,
 }: SafetyAlertsProps) {
@@ -43,6 +45,15 @@ export function SafetyAlerts({
             ? "All sensors normal"
             : `${visibleAlerts.length} ${visibleAlerts.length === 1 ? "alert" : "alerts"}`}
         </span>
+        {!roomId && onViewHistory && (
+          <button
+            className="overview-history-button"
+            onClick={onViewHistory}
+            type="button"
+          >
+            History
+          </button>
+        )}
         {!roomId && (
           <button
             className="notification-preference"

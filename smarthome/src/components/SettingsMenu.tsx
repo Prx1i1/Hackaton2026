@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Appearance } from "../types";
 import { AiAutomationToggle } from "./AiAutomationToggle";
 import "./SettingsMenu.css";
@@ -40,6 +40,7 @@ export function SettingsMenu({
   energyPricePerKwh,
   onEnergyPriceChange,
 }: SettingsMenuProps) {
+  const menuRef = useRef<HTMLDetailsElement>(null);
   const [draftTime, setDraftTime] = useState(timeOverride ?? localTime);
   const [editingTime, setEditingTime] = useState(false);
   const [energyPriceDraft, setEnergyPriceDraft] = useState(
@@ -55,6 +56,30 @@ export function SettingsMenu({
   useEffect(() => {
     setEnergyPriceDraft(energyPricePerKwh.toFixed(2));
   }, [energyPricePerKwh]);
+
+  useEffect(() => {
+    function closeOnOutsidePointer(event: PointerEvent) {
+      const menu = menuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      const menu = menuRef.current;
+      if (event.key === "Escape" && menu?.open) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
 
   async function submitTime(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,7 +108,7 @@ export function SettingsMenu({
   }
 
   return (
-    <details className="settings-menu">
+    <details className="settings-menu" ref={menuRef}>
       <summary aria-label="Settings" title="Appearance settings">
         <span aria-hidden="true">⚙</span>
       </summary>

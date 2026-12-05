@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Haven — Smart Home",
+        "title": "Home",
         "width": 800,
         "height": 600
       }

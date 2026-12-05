@@ -12,13 +12,13 @@
 }
 
 .ai-automation-title {
-  color: #435248;
+  color: #42435f;
   font-size: 11px;
   font-weight: 700;
 }
 
 .ai-automation-note {
-  color: #8a948c;
+  color: #85869b;
   font-size: 9px;
 }
 
@@ -29,10 +29,10 @@
   align-items: center;
   justify-items: center;
   padding: 0 9px;
-  border: 1px solid #cbd5c9;
+  border: 1px solid #d6d8e6;
   border-radius: 8px;
-  color: #647168;
-  background: #d7ddd6;
+  color: #65677e;
+  background: #e4e5ef;
   cursor: pointer;
   font: inherit;
   font-size: 10px;
@@ -45,13 +45,13 @@
 }
 
 .ai-switch.is-enabled {
-  border-color: #4b7a56;
+  border-color: #625bf5;
   color: #fff;
-  background: #4b7a56;
+  background: #625bf5;
 }
 
 .ai-switch:focus-visible {
-  outline: 2px solid #8eaf82;
+  outline: 2px solid #aaa5ff;
   outline-offset: 3px;
 }
 
@@ -76,23 +76,23 @@
 }
 
 :root[data-theme="dark"] .ai-automation-title {
-  color: #dce5dc;
+  color: #e6e4fa;
 }
 
 :root[data-theme="dark"] .ai-automation-note {
-  color: #a3afa5;
+  color: #b7b4ca;
 }
 
 :root[data-theme="dark"] .ai-switch {
-  border-color: #58665b;
-  color: #dce5dc;
-  background: #46534a;
+  border-color: #514f6d;
+  color: #e6e4fa;
+  background: #37354f;
 }
 
 :root[data-theme="dark"] .ai-switch.is-enabled {
-  border-color: #83aa7c;
-  color: #17241a;
-  background: #83aa7c;
+  border-color: #8d86ff;
+  color: #fff;
+  background: #625bf5;
 }
 
 :root[data-theme="dark"] .ai-automation-error {

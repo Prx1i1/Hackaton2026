@@ -103,3 +103,37 @@
   border-color: #65896b;
   background: #547a57;
 }
+
+.demo-scenarios {
+  border-color: #e4c4bf;
+  background: #fff3f0;
+}
+
+.demo-scenario-controls select,
+.demo-scenario-controls button {
+  border-color: #ead9d5;
+  color: #67515b;
+}
+
+.demo-scenario-controls .demo-run-button {
+  border-color: #e8755d;
+  background: #e8755d;
+}
+
+:root[data-theme="dark"] .demo-scenarios {
+  border-color: #69444e;
+  background: #362634;
+}
+
+:root[data-theme="dark"] .demo-scenario-controls select,
+:root[data-theme="dark"] .demo-scenario-controls button {
+  border-color: #594455;
+  color: #f0ddeb;
+  background: #29233a;
+}
+
+:root[data-theme="dark"] .demo-scenario-controls .demo-run-button {
+  border-color: #ed866d;
+  color: #261b27;
+  background: #ed866d;
+}

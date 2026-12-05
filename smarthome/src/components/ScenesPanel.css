@@ -1,5 +1,5 @@
 .scenes-panel {
-  margin: 0 0 44px;
+  margin: 40px 0 44px;
   padding: 22px;
   border: 1px solid #e6e9df;
   border-radius: 18px;
@@ -196,4 +196,36 @@
   border-color: #46564a;
   color: #b8d2ba;
   background: #2c3b30;
+}
+
+.scenes-panel {
+  border-color: #e2e3f0;
+  background: rgba(255, 255, 255, 0.84);
+}
+
+.scene-card {
+  border-color: #e7e7f1;
+  background: #fafaff;
+}
+
+.scene-actions button {
+  border-color: #dedff0;
+  color: #5b58a2;
+  background: #f5f4ff;
+}
+
+:root[data-theme="dark"] .scenes-panel {
+  border-color: #3c395d;
+  background: #211f35;
+}
+
+:root[data-theme="dark"] .scene-card {
+  border-color: #3c3958;
+  background: #292741;
+}
+
+:root[data-theme="dark"] .scene-actions button {
+  border-color: #514f6d;
+  color: #d4d0ff;
+  background: #302e4e;
 }

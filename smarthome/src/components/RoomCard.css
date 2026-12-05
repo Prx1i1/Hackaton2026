@@ -3,22 +3,22 @@
 }
 
 .room-card-open:focus-visible {
-  border-radius: 10px;
-  outline: 3px solid #91ad84;
+  outline: 3px solid var(--room-accent);
   outline-offset: 6px;
 }
 
 .room-card-open::after {
+  grid-column: 1;
   display: block;
   margin-top: 13px;
-  color: #66836b;
+  color: var(--room-accent);
   content: "Open room →";
   font-size: 11px;
   font-weight: 700;
 }
 
 .room-card-open:hover .device-name {
-  color: #345b49;
+  color: var(--room-accent);
 }
 
 .room-ai-indicators {
@@ -31,38 +31,57 @@
   display: inline-flex;
   margin: 0 0 9px;
   padding: 3px 7px;
-  border: 1px solid #e1e6de;
+  border: 1px solid #e5e6ef;
   border-radius: 99px;
-  color: #78837a;
-  background: #f7f8f6;
+  color: #777b8f;
+  background: #f7f7fb;
   font-size: 9px;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .room-ai-indicator.is-enabled {
-  border-color: #d3e2d0;
-  color: #4b744e;
-  background: #f1f7ed;
+  border-color: var(--room-accent);
+  color: var(--room-accent);
+  background: var(--room-tint);
 }
 
 .room-card-open:hover::after {
-  color: #345b49;
+  color: var(--room-accent);
 }
 
-:root[data-theme="dark"] .room-card-open::after,
-:root[data-theme="dark"] .room-card-open:hover .device-name {
-  color: #b7d1a2;
+:root[data-theme="dark"] .room-card:nth-child(4n + 1) {
+  --room-accent: #aaa4ff;
+  --room-tint: #302f50;
+}
+
+:root[data-theme="dark"] .room-card:nth-child(4n + 2) {
+  --room-accent: #55d5c7;
+  --room-tint: #203b3d;
+}
+
+:root[data-theme="dark"] .room-card:nth-child(4n + 3) {
+  --room-accent: #ff9a83;
+  --room-tint: #472d34;
+}
+
+:root[data-theme="dark"] .room-card:nth-child(4n + 4) {
+  --room-accent: #dc92ef;
+  --room-tint: #3e2d49;
+}
+
+:root[data-theme="dark"] .room-card {
+  border-top-color: var(--room-accent);
 }
 
 :root[data-theme="dark"] .room-ai-indicator {
-  border-color: #364239;
-  color: #a4b0a7;
-  background: #202a24;
+  border-color: #45445a;
+  color: #b5b4c8;
+  background: #25243a;
 }
 
 :root[data-theme="dark"] .room-ai-indicator.is-enabled {
-  border-color: #4b694d;
-  color: #bdd2b7;
-  background: #29382c;
+  border-color: var(--room-accent);
+  color: var(--room-accent);
+  background: var(--room-tint);
 }

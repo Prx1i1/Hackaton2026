@@ -316,3 +316,114 @@
   border-color: #8db18a;
   background: #71946f;
 }
+
+.settings-menu > summary {
+  border-color: #e2e3ef;
+  color: #5b58a2;
+}
+
+.settings-menu > summary:hover,
+.settings-menu[open] > summary {
+  background: #f0efff;
+}
+
+.settings-panel {
+  border-color: #e3e3f0;
+  box-shadow: 0 16px 38px rgba(42, 38, 91, 0.16);
+}
+
+.ai-bulk-actions button,
+.energy-price-form button,
+.app-time-reset {
+  border-color: #e0e1ee;
+  color: #59568f;
+  background: #f8f7ff;
+}
+
+.ai-bulk-actions button:hover:not(:disabled) {
+  border-color: #b8b4f7;
+  background: #f0efff;
+}
+
+.appearance-toggle.is-dark,
+.app-time-apply {
+  border-color: #625bf5;
+  background: #625bf5;
+}
+
+.appearance-toggle {
+  border-color: #d3d4e5;
+  background: #ededf6;
+}
+
+.appearance-toggle:focus-visible {
+  outline-color: #aaa5ff;
+}
+
+.app-time-form,
+.energy-price-form {
+  border-color: #e5e5f0;
+}
+
+.energy-price-form input,
+.app-time-form input {
+  border-color: #dedfeb;
+  color: #34354c;
+}
+
+:root[data-theme="dark"] .settings-menu > summary,
+:root[data-theme="dark"] .settings-panel {
+  border-color: #3f3d5a;
+  color: #e5e3f7;
+  background: #24223b;
+}
+
+:root[data-theme="dark"] .settings-menu > summary:hover,
+:root[data-theme="dark"] .settings-menu[open] > summary {
+  background: #302e4e;
+}
+
+:root[data-theme="dark"] .ai-bulk-actions button,
+:root[data-theme="dark"] .energy-price-form button,
+:root[data-theme="dark"] .app-time-reset {
+  border-color: #514f6d;
+  color: #d7d4ef;
+  background: #292741;
+}
+
+:root[data-theme="dark"] .ai-bulk-actions button:hover:not(:disabled) {
+  border-color: #827af4;
+  background: #343052;
+}
+
+:root[data-theme="dark"] .energy-price-form,
+:root[data-theme="dark"] .app-time-form {
+  border-color: #45445f;
+}
+
+:root[data-theme="dark"] .energy-price-form label,
+:root[data-theme="dark"] .app-time-form label {
+  color: #e6e4f8;
+}
+
+:root[data-theme="dark"] .energy-price-form input,
+:root[data-theme="dark"] .app-time-form input {
+  border-color: #514f6d;
+  color: #f0efff;
+  background: #211f35;
+}
+
+:root[data-theme="dark"] .app-time-apply,
+:root[data-theme="dark"] .appearance-toggle.is-dark {
+  border-color: #a29cff;
+  background: #625bf5;
+}
+
+:root[data-theme="dark"] .appearance-toggle {
+  border-color: #514f6d;
+  background: #37354f;
+}
+
+:root[data-theme="dark"] .appearance-toggle-row {
+  color: #e6e4f8;
+}

@@ -1,6 +1,6 @@
-# Haven Smart Home
+# Smart Home Dashboard
 
-Haven is a Tauri + React smart home dashboard. It loads rooms and devices from a local Rust mock service, supports light and dark appearance, and opens a room dashboard when you select a room.
+A Tauri + React smart home dashboard. It loads rooms and devices from a local Rust mock service, supports light and dark appearance, and opens a room dashboard when you select a room.
 
 ## Local mock home service
 

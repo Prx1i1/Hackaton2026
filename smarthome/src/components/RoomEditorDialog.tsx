@@ -124,7 +124,7 @@ export function RoomEditorDialog({
       event.preventDefault();
       return;
     }
-    event.dataTransfer.setData("application/x-haven-device", deviceId);
+    event.dataTransfer.setData("application/x-smarthome-device", deviceId);
     event.dataTransfer.effectAllowed = "move";
     setDraggedDeviceId(deviceId);
   }
@@ -136,8 +136,8 @@ export function RoomEditorDialog({
     event.preventDefault();
     setDropTargetRoomId("");
     setUnassignedDropActive(false);
-    const deviceId = event.dataTransfer.getData("application/x-haven-device");
-    const movedRoomId = event.dataTransfer.getData("application/x-haven-room");
+    const deviceId = event.dataTransfer.getData("application/x-smarthome-device");
+    const movedRoomId = event.dataTransfer.getData("application/x-smarthome-room");
     if (deviceId) void moveDeviceToRoom(deviceId, roomId);
     else if (movedRoomId) void reorderRoomAt(movedRoomId, roomId);
   }
@@ -195,8 +195,8 @@ export function RoomEditorDialog({
               }}
               onDragOver={(event) => {
                 if (
-                  event.dataTransfer.types.includes("application/x-haven-device") ||
-                  event.dataTransfer.types.includes("application/x-haven-room")
+                  event.dataTransfer.types.includes("application/x-smarthome-device") ||
+                  event.dataTransfer.types.includes("application/x-smarthome-room")
                 ) {
                   event.preventDefault();
                   setDropTargetRoomId(room.id);
@@ -243,7 +243,7 @@ export function RoomEditorDialog({
                         }}
                         onDragStart={(event) => {
                           event.dataTransfer.setData(
-                            "application/x-haven-room",
+                            "application/x-smarthome-room",
                             room.id,
                           );
                           event.dataTransfer.effectAllowed = "move";
@@ -381,7 +381,7 @@ export function RoomEditorDialog({
           }
         }}
         onDragOver={(event) => {
-          if (event.dataTransfer.types.includes("application/x-haven-device")) {
+          if (event.dataTransfer.types.includes("application/x-smarthome-device")) {
             event.preventDefault();
             setUnassignedDropActive(true);
           }
@@ -389,7 +389,7 @@ export function RoomEditorDialog({
         onDrop={(event) => {
           event.preventDefault();
           setUnassignedDropActive(false);
-          const deviceId = event.dataTransfer.getData("application/x-haven-device");
+          const deviceId = event.dataTransfer.getData("application/x-smarthome-device");
           if (deviceId) void moveDeviceToRoom(deviceId, null);
         }}
       >

@@ -2403,7 +2403,7 @@ mod tests {
     #[test]
     fn saved_home_configuration_round_trips_rooms_ai_settings_and_scenes() {
         let test_dir = std::env::temp_dir().join(format!(
-            "haven-home-test-{}-{}",
+            "smart-home-test-{}-{}",
             std::process::id(),
             current_timestamp().unwrap()
         ));

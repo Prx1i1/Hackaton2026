@@ -193,6 +193,7 @@ export function TemperatureHistory({
             <line x1="36" x2="604" y1="154" y2="154" />
             {coordinates.length > 1 && (
               <polyline
+                className="temperature-line"
                 points={coordinates
                   .map(({ x, y }) => `${x},${y}`)
                   .join(" ")}
@@ -279,6 +280,7 @@ export function TemperatureHistory({
               <line x1="36" x2="604" y1="154" y2="154" />
               {powerCoordinates.length > 1 && (
                 <polyline
+                  className="estimated-load-line"
                   points={powerCoordinates
                     .map(({ x, y }) => `${x},${y}`)
                     .join(" ")}
