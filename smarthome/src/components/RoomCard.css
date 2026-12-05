@@ -21,6 +21,12 @@
   color: #345b49;
 }
 
+.room-ai-indicators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
 .room-ai-indicator {
   display: inline-flex;
   margin: 0 0 9px;

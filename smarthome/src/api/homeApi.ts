@@ -119,8 +119,10 @@ function isHomeSnapshot(value: unknown): value is HomeSnapshot {
     Array.isArray(value.devices) &&
     value.devices.every(isDevice) &&
     typeof value.automationEnabled === "boolean" &&
-    Array.isArray(value.automatedRoomIds) &&
-    value.automatedRoomIds.every((id) => typeof id === "string") &&
+    Array.isArray(value.heatingAiRoomIds) &&
+    value.heatingAiRoomIds.every((id) => typeof id === "string") &&
+    Array.isArray(value.lightingAiRoomIds) &&
+    value.lightingAiRoomIds.every((id) => typeof id === "string") &&
     isTime(value.localTime) &&
     (value.timeOverride === null || isTime(value.timeOverride))
   );
@@ -239,14 +241,32 @@ export async function setAiAutomation(enabled: boolean): Promise<HomeSnapshot> {
 
 export async function setRoomAiAutomation(
   roomId: string,
+  category: "heating" | "lighting",
   enabled: boolean,
 ): Promise<HomeSnapshot> {
   const result: unknown = await invoke("set_room_ai_automation", {
     roomId,
+    category,
     enabled,
   });
   if (!isHomeSnapshot(result)) {
     throw new Error("The Tauri room AI-control command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function enableHeatingAiEverywhere(): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("enable_heating_ai_everywhere");
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri heating-AI command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function enableAllAiEverywhere(): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("enable_all_ai_everywhere");
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri all-AI command returned an unexpected response.");
   }
   return result;
 }

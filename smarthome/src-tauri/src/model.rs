@@ -1,61 +1,22 @@
 use rill_ml::{
+    OnlineRegressor,
     models::{LinearRegression, LinearRegressionConfig},
     optim::{Optimizer, SgdConfig},
     pipeline::RegressionPipeline,
     preprocessing::StandardScaler,
-    OnlineRegressor,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-const CLIMATE_FEATURE_COUNT: usize = 4;
+const CLIMATE_FEATURE_COUNT: usize = 3;
 const LIGHT_FEATURE_COUNT: usize = 2;
 const DEFAULT_SAMPLE_WEIGHT: u16 = 1;
 const USER_ACTION_WEIGHT: u16 = 64;
 const MAX_SAMPLE_WEIGHT: u16 = 128;
 type RegressionPipelineModel = RegressionPipeline<StandardScaler, LinearRegression>;
-
-fn time_features(time_of_day: u16) -> [f64; 2] {
-    let angle = f64::from(time_of_day % 1_440) * std::f64::consts::TAU / 1_440.0;
-    [angle.sin(), angle.cos()]
-}
-
-fn build_features(temp: f64, humidity: f64, time_of_day: u16) -> Vec<f64> {
-    let [time_sin, time_cos] = time_features(time_of_day);
-    vec![temp, humidity, time_sin, time_cos]
-}
-
-fn build_pipeline(feature_count: usize) -> RegressionPipelineModel {
-    let scaler = StandardScaler::new(feature_count).unwrap();
-    let mut sgd = SgdConfig::default();
-    sgd.learning_rate = 0.01;
-    sgd.l2 = 0.0;
-    let optimizer = Optimizer::sgd(feature_count, sgd).unwrap();
-    let mut lr_config = LinearRegressionConfig::default();
-    lr_config.optimizer = optimizer;
-    let regression = LinearRegression::new(feature_count, lr_config).unwrap();
-    RegressionPipeline::new(scaler, regression).unwrap()
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Sample {
-    features: Vec<f64>,
-    target: f64,
-    #[serde(default = "default_sample_weight")]
-    weight: u16,
-}
-
-fn default_sample_weight() -> u16 {
-    DEFAULT_SAMPLE_WEIGHT
-}
-
-// ========== Bazowy zbiór danych dla jednego pomieszczenia ==========
-// Format: (temperatura bieżąca, wilgotność, temperatura ustawiona przez użytkownika)
-// Obejmuje typowe scenariusze: użytkownik podnosi temperaturę, gdy jest zimno; obniża, gdy jest gorąco;
-// przy wysokiej wilgotności preferuje nieco niższą temperaturę itp.
-const BASE_DATASET: &[(f64, f64, f64)] = &[
+const LEGACY_BASE_DATASET: &[(f64, f64, f64)] = &[
     (18.0, 40.0, 22.0),
     (18.0, 55.0, 22.5),
     (19.0, 45.0, 22.0),
@@ -83,15 +44,62 @@ const BASE_DATASET: &[(f64, f64, f64)] = &[
     (27.0, 55.0, 24.5),
 ];
 
+fn time_features(time_of_day: u16) -> [f64; 2] {
+    let angle = f64::from(time_of_day % 1_440) * std::f64::consts::TAU / 1_440.0;
+    [angle.sin(), angle.cos()]
+}
+
+fn build_features(ambient_temperature: f64, time_of_day: u16) -> Vec<f64> {
+    let [time_sin, time_cos] = time_features(time_of_day);
+    vec![ambient_temperature, time_sin, time_cos]
+}
+
+fn build_pipeline(feature_count: usize) -> RegressionPipelineModel {
+    let scaler = StandardScaler::new(feature_count).unwrap();
+    let mut sgd = SgdConfig::default();
+    sgd.learning_rate = 0.01;
+    sgd.l2 = 0.0;
+    let optimizer = Optimizer::sgd(feature_count, sgd).unwrap();
+    let mut lr_config = LinearRegressionConfig::default();
+    lr_config.optimizer = optimizer;
+    let regression = LinearRegression::new(feature_count, lr_config).unwrap();
+    RegressionPipeline::new(scaler, regression).unwrap()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Sample {
+    features: Vec<f64>,
+    target: f64,
+    #[serde(default = "default_sample_weight")]
+    weight: u16,
+}
+
+fn default_sample_weight() -> u16 {
+    DEFAULT_SAMPLE_WEIGHT
+}
+
+const BASE_DATASET: (f64, f64) = (20.0, 20.0);
+
 fn base_samples() -> Vec<Sample> {
-    BASE_DATASET
+    let (ambient_temperature, setpoint) = BASE_DATASET;
+    vec![Sample {
+        features: build_features(ambient_temperature, 720),
+        target: setpoint,
+        weight: DEFAULT_SAMPLE_WEIGHT,
+    }]
+}
+
+fn is_legacy_base_sample(sample: &Sample) -> bool {
+    if sample.weight != DEFAULT_SAMPLE_WEIGHT {
+        return false;
+    }
+    LEGACY_BASE_DATASET
         .iter()
-        .map(|&(t, h, set)| Sample {
-            features: build_features(t, h, 720),
-            target: set,
-            weight: DEFAULT_SAMPLE_WEIGHT,
+        .any(|(temperature, humidity, target)| {
+            sample.target == *target
+                && sample.features.first() == Some(temperature)
+                && sample.features.get(1) == Some(humidity)
         })
-        .collect()
 }
 
 // ========== Model pojedynczego pomieszczenia ==========
@@ -111,10 +119,20 @@ impl RoomModel {
     /// Odtworzenie modelu z podanego zestawu próbek (używane przy inicjalizacji i resecie)
     fn from_samples(samples: Vec<Sample>) -> Self {
         let mut room = RoomModel::new();
-        let mut samples = samples;
+        let samples: Vec<_> = samples
+            .into_iter()
+            .filter(|sample| !is_legacy_base_sample(sample))
+            .collect();
+        let mut samples = if samples.is_empty() {
+            base_samples()
+        } else {
+            samples
+        };
         for sample in &mut samples {
             if sample.features.len() == 2 {
-                sample.features.extend(time_features(720));
+                sample.features = build_features(sample.features[0], 720);
+            } else if sample.features.len() == 4 {
+                sample.features = vec![sample.features[0], sample.features[2], sample.features[3]];
             }
             for _ in 0..sample.weight.clamp(1, MAX_SAMPLE_WEIGHT) {
                 let _ = room.pipeline.learn(&sample.features, sample.target);
@@ -312,12 +330,11 @@ impl ModelManager {
     pub fn record_user_action(
         &mut self,
         room_id: &str,
-        temp: f64,
-        humidity: f64,
+        ambient_temperature: f64,
         time_of_day: u16,
         user_setpoint: f64,
     ) -> Result<(), String> {
-        let features = build_features(temp, humidity, time_of_day);
+        let features = build_features(ambient_temperature, time_of_day);
         let room = self
             .rooms
             .entry(room_id.to_string())
@@ -330,11 +347,10 @@ impl ModelManager {
     pub fn predict_setpoint(
         &self,
         room_id: &str,
-        temp: f64,
-        humidity: f64,
+        ambient_temperature: f64,
         time_of_day: u16,
     ) -> Result<f64, String> {
-        let features = build_features(temp, humidity, time_of_day);
+        let features = build_features(ambient_temperature, time_of_day);
 
         let own = match self.rooms.get(room_id) {
             Some(room) if !room.samples.is_empty() => room.predict_raw(&features)?,
@@ -352,7 +368,7 @@ impl ModelManager {
                     })
                     .collect();
                 if others.is_empty() {
-                    return Ok(temp);
+                    return Ok(ambient_temperature);
                 }
                 others.iter().sum::<f64>() / others.len() as f64
             }
@@ -529,28 +545,26 @@ fn get_manager() -> &'static Mutex<ModelManager> {
 #[tauri::command]
 pub fn record_action(
     room_id: String,
-    temperature: f64,
-    humidity: f64,
+    ambient_temperature: f64,
     time_of_day: u16,
     user_setpoint: f64,
 ) -> Result<(), String> {
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .record_user_action(&room_id, temperature, humidity, time_of_day, user_setpoint)
+        .record_user_action(&room_id, ambient_temperature, time_of_day, user_setpoint)
 }
 
 #[tauri::command]
 pub fn predict_temperature(
     room_id: String,
-    temperature: f64,
-    humidity: f64,
+    ambient_temperature: f64,
     time_of_day: u16,
 ) -> Result<f64, String> {
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .predict_setpoint(&room_id, temperature, humidity, time_of_day)
+        .predict_setpoint(&room_id, ambient_temperature, time_of_day)
 }
 
 #[tauri::command]
@@ -603,11 +617,61 @@ mod tests {
         assert_eq!(sample.weight, DEFAULT_SAMPLE_WEIGHT);
         let migrated = RoomModel::from_samples(vec![sample]);
         assert_eq!(migrated.samples[0].features.len(), CLIMATE_FEATURE_COUNT);
+
+        let previous_time_aware_sample = Sample {
+            features: vec![20.0, 45.0, 0.0, 1.0],
+            target: 22.0,
+            weight: DEFAULT_SAMPLE_WEIGHT,
+        };
+        let migrated = RoomModel::from_samples(vec![previous_time_aware_sample]);
+        assert_eq!(migrated.samples[0].features, vec![20.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn heat_model_starts_with_one_twenty_degree_sample() {
+        let samples = base_samples();
+
+        assert_eq!(samples.len(), 1);
+        assert_eq!(samples[0].features[0], 20.0);
+        assert_eq!(samples[0].target, 20.0);
+        assert_eq!(samples[0].weight, 1);
+    }
+
+    #[test]
+    fn saved_legacy_baseline_is_replaced_by_single_default_sample() {
+        let legacy_samples = LEGACY_BASE_DATASET
+            .iter()
+            .map(|(temperature, humidity, target)| Sample {
+                features: vec![*temperature, *humidity],
+                target: *target,
+                weight: DEFAULT_SAMPLE_WEIGHT,
+            })
+            .collect();
+
+        let legacy_time_aware_samples = LEGACY_BASE_DATASET
+            .iter()
+            .map(|(temperature, humidity, target)| {
+                let [time_sin, time_cos] = time_features(720);
+                Sample {
+                    features: vec![*temperature, *humidity, time_sin, time_cos],
+                    target: *target,
+                    weight: DEFAULT_SAMPLE_WEIGHT,
+                }
+            })
+            .collect();
+
+        for saved_samples in [legacy_samples, legacy_time_aware_samples] {
+            let migrated = RoomModel::from_samples(saved_samples);
+
+            assert_eq!(migrated.samples.len(), 1);
+            assert_eq!(migrated.samples[0].features[0], 20.0);
+            assert_eq!(migrated.samples[0].target, 20.0);
+        }
     }
 
     #[test]
     fn manually_set_temperature_is_recorded_with_high_weight() {
-        let features = build_features(20.0, 45.0, 1_080);
+        let features = build_features(20.0, 1_080);
         let mut room = RoomModel::from_samples(base_samples());
         let before = room.predict_raw(&features).unwrap();
         room.learn(&features, 29.0, USER_ACTION_WEIGHT).unwrap();

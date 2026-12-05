@@ -6,13 +6,13 @@ Haven is a Tauri + React smart home dashboard. It loads rooms and devices from a
 
 - Rust commands in `src-tauri/src/home.rs` provide a seeded home snapshot and add-device operation without network requests.
 - Device controls in the mock support power, light level, thermostat targets, humidity targets, and blind position.
-- The frontend refreshes the home snapshot every five seconds. Each refresh advances the mock temperature and humidity toward active device targets; a refresh error is shown while the last known data remains available.
+- The frontend refreshes the home snapshot every five seconds. Heating gently moves ambient room temperature toward the thermostat setpoint and snaps to the target inside a small tolerance; humidity simulation continues separately.
 - Room tiles show the current temperature and humidity before opening. The room editor can add, rename, delete, and reorder rooms; drag room headings to reorder, or drag devices between rooms and into the unassigned area. Deleting a room keeps its devices unassigned. Devices can also be added without a room.
 - Open a room tile to adjust appliance controls. A device’s options menu can move it to another room or delete it.
 - Seeded rooms include CO₂ sensors and smoke detectors; the kitchen also has a water-leak sensor. CO₂ alerts start at 1,000 ppm (critical at 1,500 ppm), high-temperature alerts at 35°C (critical at 45°C), and low-battery warnings below 15%. Smoke and leak detections are critical alerts.
 - Room climate readings are sampled no more than once per minute and persisted in the Tauri app-data directory as `temperature_history.json`. The app retains seven days of samples and plots the last 24 hours of temperature and humidity in the room details view.
-- Each room has an AI control switch, and the dashboard switch enables or disables AI for every room. A manual thermostat change immediately sets the room reading, records a high-weight training sample, and disables AI in that room until re-enabled.
-- The temperature model uses room temperature, humidity, and time of day. A separate per-room lighting model uses time only to predict 0–100% brightness and light color; manual light changes train it. Both models learn even while AI control is disabled.
+- Each room has separate heating-AI and lighting-AI switches. The dashboard switch controls both categories everywhere; Settings also offers heating-only and all-categories bulk enable actions. A manual thermostat change records a high-weight sample and disables only heating AI in that room until re-enabled. Manual light level/color changes similarly disable only lighting AI there.
+- The temperature model predicts a thermostat setpoint from ambient room temperature and time of day. It starts with one 20°C sample at weight 1. A separate per-room lighting model uses time only to predict 0–100% brightness and light color. Both models learn from manual changes while AI control is disabled.
 - By default, the app clock follows the computer’s local time. Settings can temporarily override it to any time of day to try different model behavior.
 - The frontend calls the home, device, and room-management commands through Tauri `invoke`.
 - Mock rooms, devices, and AI toggles reset when the app restarts; learned temperature and lighting samples are saved in the Tauri app-data directory.

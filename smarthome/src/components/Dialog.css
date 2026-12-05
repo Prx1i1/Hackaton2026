@@ -391,6 +391,16 @@
   background: #fafbf9;
 }
 
+.room-ai-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #e8ece6;
+  border-radius: 12px;
+  background: #fafbf9;
+}
+
 .temperature-history-heading {
   display: flex;
   align-items: baseline;
@@ -947,6 +957,7 @@
 
 :root[data-theme="dark"] .room-dialog-summary,
 :root[data-theme="dark"] .temperature-history,
+:root[data-theme="dark"] .room-ai-controls,
 :root[data-theme="dark"] .room-appliance-card {
   border-color: #364239;
   background: #1a241e;

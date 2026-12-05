@@ -38,10 +38,13 @@ export type HomeSnapshot = {
   rooms: Room[];
   devices: Device[];
   automationEnabled: boolean;
-  automatedRoomIds: string[];
+  heatingAiRoomIds: string[];
+  lightingAiRoomIds: string[];
   localTime: string;
   timeOverride: string | null;
 };
+
+export type AiCategory = "heating" | "lighting";
 
 export type NewDevice = {
   name: string;

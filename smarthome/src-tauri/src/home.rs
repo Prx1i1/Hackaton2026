@@ -9,6 +9,8 @@ use tauri::State;
 const HISTORY_SAMPLE_INTERVAL_SECONDS: i64 = 60;
 const HISTORY_RETENTION_SECONDS: i64 = 7 * 24 * 60 * 60;
 const HISTORY_GRAPH_SECONDS: i64 = 24 * 60 * 60;
+const HEAT_SIMULATION_RATE: f32 = 0.05;
+const HEAT_TARGET_EPSILON: f32 = 0.05;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,7 +89,8 @@ pub struct HomeSnapshot {
     pub rooms: Vec<Room>,
     pub devices: Vec<Device>,
     pub automation_enabled: bool,
-    pub automated_room_ids: Vec<String>,
+    pub heating_ai_room_ids: Vec<String>,
+    pub lighting_ai_room_ids: Vec<String>,
     pub local_time: String,
     pub time_override: Option<String>,
 }
@@ -106,7 +109,8 @@ struct HomeData {
     devices: Vec<Device>,
     next_device_id: u64,
     next_room_id: u64,
-    automated_room_ids: HashSet<String>,
+    heating_ai_room_ids: HashSet<String>,
+    lighting_ai_room_ids: HashSet<String>,
     local_time: u16,
     time_override: Option<u16>,
     temperature_history: Vec<TemperatureSample>,
@@ -116,7 +120,6 @@ struct HomeData {
 struct TrainingExample {
     room_id: String,
     temperature: f64,
-    humidity: f64,
     time_of_day: u16,
     target_temperature: f64,
 }
@@ -231,8 +234,10 @@ impl HomeData {
 
     fn add_room(&mut self, name: String) -> Result<Room, String> {
         let name = validate_room_name(&name, &self.rooms, None)?;
-        let enable_for_new_room =
-            !self.rooms.is_empty() && self.automated_room_ids.len() == self.rooms.len();
+        let enable_heating_for_new_room =
+            !self.rooms.is_empty() && self.heating_ai_room_ids.len() == self.rooms.len();
+        let enable_lighting_for_new_room =
+            !self.rooms.is_empty() && self.lighting_ai_room_ids.len() == self.rooms.len();
         let room = Room {
             id: format!("room-{}", self.next_room_id),
             name,
@@ -240,8 +245,11 @@ impl HomeData {
             device_ids: Vec::new(),
         };
         self.next_room_id += 1;
-        if enable_for_new_room {
-            self.automated_room_ids.insert(room.id.clone());
+        if enable_heating_for_new_room {
+            self.heating_ai_room_ids.insert(room.id.clone());
+        }
+        if enable_lighting_for_new_room {
+            self.lighting_ai_room_ids.insert(room.id.clone());
         }
         self.rooms.push(room.clone());
         Ok(room)
@@ -265,7 +273,8 @@ impl HomeData {
             .position(|room| room.id == room_id)
             .ok_or_else(|| "The selected room does not exist.".to_string())?;
         self.rooms.remove(index);
-        self.automated_room_ids.remove(room_id);
+        self.heating_ai_room_ids.remove(room_id);
+        self.lighting_ai_room_ids.remove(room_id);
         for device in &mut self.devices {
             if device.room_id.as_deref() == Some(room_id) {
                 device.room_id = None;
@@ -328,14 +337,18 @@ impl HomeData {
     }
 
     fn snapshot(&self) -> HomeSnapshot {
-        let mut automated_room_ids: Vec<_> = self.automated_room_ids.iter().cloned().collect();
-        automated_room_ids.sort();
+        let mut heating_ai_room_ids: Vec<_> = self.heating_ai_room_ids.iter().cloned().collect();
+        heating_ai_room_ids.sort();
+        let mut lighting_ai_room_ids: Vec<_> = self.lighting_ai_room_ids.iter().cloned().collect();
+        lighting_ai_room_ids.sort();
         HomeSnapshot {
             rooms: self.rooms.clone(),
             devices: self.devices.clone(),
             automation_enabled: !self.rooms.is_empty()
-                && self.automated_room_ids.len() == self.rooms.len(),
-            automated_room_ids,
+                && self.heating_ai_room_ids.len() == self.rooms.len()
+                && self.lighting_ai_room_ids.len() == self.rooms.len(),
+            heating_ai_room_ids,
+            lighting_ai_room_ids,
             local_time: format_local_time(self.time_override.unwrap_or(self.local_time)),
             time_override: self.time_override.map(format_local_time),
         }
@@ -455,9 +468,6 @@ impl HomeData {
                 return Err("Light level must be between 0% and 100%.".into());
             }
             updated.settings.brightness = Some(brightness);
-            if updates.power.is_none() {
-                updated.settings.power = Some(brightness > 0);
-            }
         }
 
         if updates.color.is_some() && current.settings.color.is_none() {
@@ -465,6 +475,12 @@ impl HomeData {
         }
         if let Some(color) = updates.color {
             updated.settings.color = Some(validate_light_color(&color)?);
+        }
+        if current.settings.brightness.is_some()
+            && (updated.settings.brightness != current.settings.brightness
+                || updated.settings.color != current.settings.color)
+        {
+            updated.settings.power = Some(updated.settings.brightness.unwrap_or(0) > 0);
         }
 
         if updates.target_temperature.is_some() && current.settings.target_temperature.is_none() {
@@ -479,18 +495,12 @@ impl HomeData {
                     .settings
                     .current_temperature
                     .ok_or_else(|| "Current temperature reading is unavailable.".to_string())?;
-                let humidity = current
-                    .settings
-                    .current_humidity
-                    .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
                 training_example = Some(TrainingExample {
                     room_id: current.room_id.clone().unwrap_or_else(|| "default".into()),
                     temperature: f64::from(temperature),
-                    humidity: f64::from(humidity),
                     time_of_day: self.time_override.unwrap_or(self.local_time),
                     target_temperature: f64::from(target_temperature),
                 });
-                updated.settings.current_temperature = Some(target_temperature);
             }
             updated.settings.target_temperature = Some(target_temperature);
         }
@@ -546,9 +556,19 @@ impl HomeData {
 
     fn commit_device_update(&mut self, index: usize, updated: Device) {
         let current = &self.devices[index];
-        if current.settings.target_temperature != updated.settings.target_temperature {
+        if current.settings.target_temperature != updated.settings.target_temperature
+            || (current.settings.target_temperature.is_some()
+                && current.settings.power != updated.settings.power)
+        {
             if let Some(room_id) = &current.room_id {
-                self.automated_room_ids.remove(room_id);
+                self.heating_ai_room_ids.remove(room_id);
+            }
+        }
+        if current.settings.brightness != updated.settings.brightness
+            || current.settings.color != updated.settings.color
+        {
+            if let Some(room_id) = &current.room_id {
+                self.lighting_ai_room_ids.remove(room_id);
             }
         }
         if current.room_id != updated.room_id {
@@ -597,7 +617,7 @@ impl HomeData {
                 };
                 if let Some(current_temperature) = device.settings.current_temperature.as_mut() {
                     *current_temperature =
-                        move_toward(*current_temperature, target_temperature, 0.3);
+                        move_temperature_toward(*current_temperature, target_temperature);
                 }
 
                 let target_humidity = device
@@ -635,21 +655,16 @@ impl HomeData {
             let Some(room_id) = device.room_id.as_ref() else {
                 continue;
             };
-            if !self.automated_room_ids.contains(room_id) {
+            if !self.heating_ai_room_ids.contains(room_id) {
                 continue;
             }
             let temperature = device
                 .settings
                 .current_temperature
                 .ok_or_else(|| "Current temperature reading is unavailable.".to_string())?;
-            let humidity = device
-                .settings
-                .current_humidity
-                .ok_or_else(|| "Current humidity reading is unavailable.".to_string())?;
             let prediction = crate::model::predict_temperature(
                 room_id.clone(),
                 f64::from(temperature),
-                f64::from(humidity),
                 time_of_day,
             )?;
             if !prediction.is_finite() {
@@ -675,7 +690,7 @@ impl HomeData {
             else {
                 continue;
             };
-            if !self.automated_room_ids.contains(room_id) {
+            if !self.lighting_ai_room_ids.contains(room_id) {
                 continue;
             }
             let prediction = crate::model::predict_lighting(room_id.clone(), time_of_day)?;
@@ -697,6 +712,15 @@ impl HomeData {
         let time_of_day = self.time_override.unwrap_or(self.local_time);
         self.apply_temperature_predictions(time_of_day)?;
         self.apply_light_predictions(time_of_day)
+    }
+}
+
+fn move_temperature_toward(current: f32, target: f32) -> f32 {
+    let difference = target - current;
+    if difference.abs() <= HEAT_TARGET_EPSILON {
+        target
+    } else {
+        current + difference * HEAT_SIMULATION_RATE
     }
 }
 
@@ -1055,7 +1079,8 @@ fn seed_home() -> HomeData {
         devices,
         next_device_id: 21,
         next_room_id: 1,
-        automated_room_ids: HashSet::new(),
+        heating_ai_room_ids: HashSet::new(),
+        lighting_ai_room_ids: HashSet::new(),
         local_time: 12 * 60,
         time_override: None,
         temperature_history: Vec::new(),
@@ -1075,7 +1100,7 @@ pub fn get_home_snapshot(
     data.set_system_time(&local_time)?;
     let now = current_timestamp()?;
     data.advance_simulation();
-    if !data.automated_room_ids.is_empty() {
+    if !data.heating_ai_room_ids.is_empty() || !data.lighting_ai_room_ids.is_empty() {
         data.apply_ai_predictions()?;
     }
     data.record_climate_history(now)?;
@@ -1193,7 +1218,6 @@ pub fn set_device_settings(
         crate::model::record_action(
             example.room_id,
             example.temperature,
-            example.humidity,
             example.time_of_day,
             example.target_temperature,
         )?;
@@ -1223,10 +1247,13 @@ pub fn set_ai_automation(
         .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
 
     if enabled {
-        data.automated_room_ids = data.rooms.iter().map(|room| room.id.clone()).collect();
+        let room_ids: HashSet<_> = data.rooms.iter().map(|room| room.id.clone()).collect();
+        data.heating_ai_room_ids = room_ids.clone();
+        data.lighting_ai_room_ids = room_ids;
         data.apply_ai_predictions()?;
     } else {
-        data.automated_room_ids.clear();
+        data.heating_ai_room_ids.clear();
+        data.lighting_ai_room_ids.clear();
     }
     Ok(data.snapshot())
 }
@@ -1234,6 +1261,7 @@ pub fn set_ai_automation(
 #[tauri::command]
 pub fn set_room_ai_automation(
     room_id: String,
+    category: String,
     enabled: bool,
     state: State<'_, HomeState>,
 ) -> Result<HomeSnapshot, String> {
@@ -1244,12 +1272,41 @@ pub fn set_room_ai_automation(
     if !data.rooms.iter().any(|room| room.id == room_id) {
         return Err("The selected room does not exist.".into());
     }
+    let category_rooms = match category.as_str() {
+        "heating" => &mut data.heating_ai_room_ids,
+        "lighting" => &mut data.lighting_ai_room_ids,
+        _ => return Err("Unknown AI category.".into()),
+    };
     if enabled {
-        data.automated_room_ids.insert(room_id);
+        category_rooms.insert(room_id);
         data.apply_ai_predictions()?;
     } else {
-        data.automated_room_ids.remove(&room_id);
+        category_rooms.remove(&room_id);
     }
+    Ok(data.snapshot())
+}
+
+#[tauri::command]
+pub fn enable_heating_ai_everywhere(state: State<'_, HomeState>) -> Result<HomeSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
+    data.heating_ai_room_ids = data.rooms.iter().map(|room| room.id.clone()).collect();
+    data.apply_ai_predictions()?;
+    Ok(data.snapshot())
+}
+
+#[tauri::command]
+pub fn enable_all_ai_everywhere(state: State<'_, HomeState>) -> Result<HomeSnapshot, String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
+    let room_ids: HashSet<_> = data.rooms.iter().map(|room| room.id.clone()).collect();
+    data.heating_ai_room_ids = room_ids.clone();
+    data.lighting_ai_room_ids = room_ids;
+    data.apply_ai_predictions()?;
     Ok(data.snapshot())
 }
 
@@ -1264,7 +1321,7 @@ pub fn set_time_override(
         .lock()
         .map_err(|_| "Home data is temporarily unavailable.".to_string())?;
     data.set_time_override(time, &local_time)?;
-    if !data.automated_room_ids.is_empty() {
+    if !data.heating_ai_room_ids.is_empty() || !data.lighting_ai_room_ids.is_empty() {
         data.apply_ai_predictions()?;
     }
     Ok(data.snapshot())
@@ -1361,10 +1418,11 @@ mod tests {
         let moved = home.move_device("device-1", None).unwrap();
 
         assert_eq!(moved.room_id, None);
-        assert!(home
-            .rooms
-            .iter()
-            .all(|room| !room.device_ids.contains(&"device-1".into())));
+        assert!(
+            home.rooms
+                .iter()
+                .all(|room| !room.device_ids.contains(&"device-1".into()))
+        );
     }
 
     #[test]
@@ -1380,10 +1438,11 @@ mod tests {
 
         assert_eq!(device.room_id, None);
         assert_eq!(home.devices.len(), 21);
-        assert!(home
-            .rooms
-            .iter()
-            .all(|room| !room.device_ids.contains(&device.id)));
+        assert!(
+            home.rooms
+                .iter()
+                .all(|room| !room.device_ids.contains(&device.id))
+        );
     }
 
     #[test]
@@ -1400,10 +1459,12 @@ mod tests {
             .find(|device| device.id == "device-4")
             .unwrap();
         assert_eq!(coffee_maker.room_id, None);
-        assert!(snapshot
-            .devices
-            .iter()
-            .any(|device| device.id == "device-4"));
+        assert!(
+            snapshot
+                .devices
+                .iter()
+                .any(|device| device.id == "device-4")
+        );
     }
 
     #[test]
@@ -1463,7 +1524,7 @@ mod tests {
             .iter()
             .find(|device| device.id == "device-2")
             .unwrap();
-        assert_eq!(living_room.settings.current_temperature, Some(20.8));
+        assert!((living_room.settings.current_temperature.unwrap() - 20.525).abs() < 0.001);
         assert_eq!(living_room.settings.current_humidity, Some(47));
 
         let bedroom = home
@@ -1471,8 +1532,13 @@ mod tests {
             .iter()
             .find(|device| device.id == "device-6")
             .unwrap();
-        assert_eq!(bedroom.settings.current_temperature, Some(18.8));
+        assert!((bedroom.settings.current_temperature.unwrap() - 18.525).abs() < 0.001);
         assert_eq!(bedroom.settings.current_humidity, Some(60));
+    }
+
+    #[test]
+    fn heat_simulation_snaps_to_setpoint_inside_epsilon() {
+        assert_eq!(move_temperature_toward(20.98, 21.0), 21.0);
     }
 
     #[test]
@@ -1521,7 +1587,8 @@ mod tests {
         let mut home = seed_home();
         home.set_time_override(Some("20:15".into()), "14:00")
             .unwrap();
-        home.automated_room_ids.insert("living-room".into());
+        home.heating_ai_room_ids.insert("living-room".into());
+        home.lighting_ai_room_ids.insert("living-room".into());
         let (index, updated, training_example, _) = home
             .prepare_device_update(
                 "device-2",
@@ -1533,16 +1600,16 @@ mod tests {
             .unwrap();
 
         assert_eq!(updated.settings.target_temperature, Some(22.0));
-        assert_eq!(updated.settings.current_temperature, Some(22.0));
+        assert_eq!(updated.settings.current_temperature, Some(20.5));
         let example = training_example.unwrap();
         assert_eq!(example.room_id, "living-room");
         assert_eq!(example.temperature, 20.5);
-        assert_eq!(example.humidity, 48.0);
         assert_eq!(example.time_of_day, 1_215);
         assert_eq!(example.target_temperature, 22.0);
 
         home.commit_device_update(index, updated);
-        assert!(!home.automated_room_ids.contains("living-room"));
+        assert!(!home.heating_ai_room_ids.contains("living-room"));
+        assert!(home.lighting_ai_room_ids.contains("living-room"));
     }
 
     #[test]
@@ -1550,7 +1617,9 @@ mod tests {
         let mut home = seed_home();
         home.set_time_override(Some("19:30".into()), "14:00")
             .unwrap();
-        let (_, updated, _, light_example) = home
+        home.heating_ai_room_ids.insert("living-room".into());
+        home.lighting_ai_room_ids.insert("living-room".into());
+        let (index, updated, _, light_example) = home
             .prepare_device_update(
                 "device-1",
                 DeviceSettingsUpdate {
@@ -1566,6 +1635,42 @@ mod tests {
         assert_eq!(example.brightness, 38);
         assert_eq!(example.color, "#26A1F2");
         assert_eq!(updated.settings.power, Some(true));
+        home.commit_device_update(index, updated);
+        assert!(home.heating_ai_room_ids.contains("living-room"));
+        assert!(!home.lighting_ai_room_ids.contains("living-room"));
+    }
+
+    #[test]
+    fn changing_light_color_enables_only_when_brightness_is_nonzero() {
+        let mut home = seed_home();
+        let (_, bright_lamp, _, _) = home
+            .prepare_device_update(
+                "device-5",
+                DeviceSettingsUpdate {
+                    color: Some("#336699".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(bright_lamp.settings.power, Some(true));
+
+        let dark_lamp = home
+            .devices
+            .iter_mut()
+            .find(|device| device.id == "device-1")
+            .unwrap();
+        dark_lamp.settings.brightness = Some(0);
+        dark_lamp.settings.power = Some(false);
+        let (_, updated_dark_lamp, _, _) = home
+            .prepare_device_update(
+                "device-1",
+                DeviceSettingsUpdate {
+                    color: Some("#663399".into()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(updated_dark_lamp.settings.power, Some(false));
     }
 
     #[test]
@@ -1574,12 +1679,14 @@ mod tests {
         assert!(!home.snapshot().automation_enabled);
 
         for room in &home.rooms {
-            home.automated_room_ids.insert(room.id.clone());
+            home.heating_ai_room_ids.insert(room.id.clone());
+            home.lighting_ai_room_ids.insert(room.id.clone());
         }
         assert!(home.snapshot().automation_enabled);
 
         let new_room = home.add_room("Studio".into()).unwrap();
-        assert!(home.automated_room_ids.contains(&new_room.id));
+        assert!(home.heating_ai_room_ids.contains(&new_room.id));
+        assert!(home.lighting_ai_room_ids.contains(&new_room.id));
         assert!(home.snapshot().automation_enabled);
     }
 
@@ -1591,9 +1698,10 @@ mod tests {
 
         assert_eq!(home.snapshot().local_time, "06:45");
         assert_eq!(home.snapshot().time_override.as_deref(), Some("06:45"));
-        assert!(home
-            .set_time_override(Some("25:10".into()), "14:13")
-            .is_err());
+        assert!(
+            home.set_time_override(Some("25:10".into()), "14:13")
+                .is_err()
+        );
         assert_eq!(home.snapshot().local_time, "06:45");
     }
 
@@ -1630,7 +1738,8 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(lamp.status, "off");
+        assert_eq!(lamp.status, "on");
+        assert_eq!(lamp.settings.power, Some(true));
         assert_eq!(lamp.settings.brightness, Some(84));
         assert_eq!(humidifier.status, "on");
         assert_eq!(humidifier.settings.target_humidity, Some(52));

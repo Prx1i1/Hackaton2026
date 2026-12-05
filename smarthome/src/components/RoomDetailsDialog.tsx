@@ -4,7 +4,7 @@ import { DeviceOptionsMenu } from "./DeviceOptionsMenu";
 import { AiAutomationToggle } from "./AiAutomationToggle";
 import { SafetyAlerts } from "./SafetyAlerts";
 import { TemperatureHistory } from "./TemperatureHistory";
-import type { Device, DeviceSettingsUpdate, Room } from "../types";
+import type { AiCategory, Device, DeviceSettingsUpdate, Room } from "../types";
 import { deviceIcon, isActive, roomIcon, statusLabel } from "../utils/devices";
 
 type RoomDetailsDialogProps = {
@@ -18,10 +18,11 @@ type RoomDetailsDialogProps = {
   ) => Promise<void>;
   onMoveDevice: (deviceId: string, roomId: string) => Promise<void>;
   onDeleteDevice: (deviceId: string) => Promise<void>;
-  aiEnabled: boolean;
+  heatingAiEnabled: boolean;
+  lightingAiEnabled: boolean;
   aiPending: boolean;
   aiError: string;
-  onChangeAi: (enabled: boolean) => void;
+  onChangeAi: (category: AiCategory, enabled: boolean) => void;
 };
 
 export function RoomDetailsDialog({
@@ -32,7 +33,8 @@ export function RoomDetailsDialog({
   onUpdateDevice,
   onMoveDevice,
   onDeleteDevice,
-  aiEnabled,
+  heatingAiEnabled,
+  lightingAiEnabled,
   aiPending,
   aiError,
   onChangeAi,
@@ -78,14 +80,24 @@ export function RoomDetailsDialog({
 
       <SafetyAlerts devices={devices} roomId={room.id} rooms={rooms} />
       <TemperatureHistory roomId={room.id} />
-      <AiAutomationToggle
-        enabled={aiEnabled}
-        error={aiError}
-        label={`AI control · ${room.name}`}
-        note="Controls this room · learns from manual settings"
-        onChange={onChangeAi}
-        pending={aiPending}
-      />
+      <div className="room-ai-controls">
+        <AiAutomationToggle
+          enabled={heatingAiEnabled}
+          error={aiError}
+          label={`Heating AI · ${room.name}`}
+          note="Uses ambient temperature and local time"
+          onChange={(enabled) => onChangeAi("heating", enabled)}
+          pending={aiPending}
+        />
+        <AiAutomationToggle
+          enabled={lightingAiEnabled}
+          error={aiError}
+          label={`Lighting AI · ${room.name}`}
+          note="Uses local time to set level and color"
+          onChange={(enabled) => onChangeAi("lighting", enabled)}
+          pending={aiPending}
+        />
+      </div>
 
       <div className="room-appliance-heading">
         <h3>Appliances</h3>

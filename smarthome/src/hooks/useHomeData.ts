@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createDevice,
   createRoom,
+  enableAllAiEverywhere,
+  enableHeatingAiEverywhere,
   fetchHome,
   removeDevice,
   removeRoom,
@@ -14,6 +16,7 @@ import {
   transferDeviceToRoom,
 } from "../api/homeApi";
 import type {
+  AiCategory,
   Device,
   DeviceSettingsUpdate,
   NewDevice,
@@ -21,6 +24,20 @@ import type {
 } from "../types";
 
 const HOME_REFRESH_INTERVAL_MS = 5_000;
+
+function everyRoomHasAllAi(
+  rooms: Room[],
+  heatingRoomIds: string[],
+  lightingRoomIds: string[],
+) {
+  return (
+    rooms.length > 0 &&
+    rooms.every(
+      (room) =>
+        heatingRoomIds.includes(room.id) && lightingRoomIds.includes(room.id),
+    )
+  );
+}
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error instanceof Error) return error.message;
@@ -37,7 +54,8 @@ export function useHomeData() {
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
   const [automationEnabled, setAutomationEnabledState] = useState(false);
-  const [automatedRoomIds, setAutomatedRoomIds] = useState<string[]>([]);
+  const [heatingAiRoomIds, setHeatingAiRoomIds] = useState<string[]>([]);
+  const [lightingAiRoomIds, setLightingAiRoomIds] = useState<string[]>([]);
   const [localTime, setLocalTime] = useState("12:00");
   const [timeOverride, setTimeOverrideState] = useState<string | null>(null);
   const [automationPending, setAutomationPending] = useState(false);
@@ -77,7 +95,8 @@ export function useHomeData() {
         setRooms(result.rooms);
         setDevices(result.devices);
         setAutomationEnabledState(result.automationEnabled);
-        setAutomatedRoomIds(result.automatedRoomIds);
+        setHeatingAiRoomIds(result.heatingAiRoomIds);
+        setLightingAiRoomIds(result.lightingAiRoomIds);
         setLocalTime(result.localTime);
         setTimeOverrideState(result.timeOverride);
         hasLoadedSnapshot.current = true;
@@ -129,16 +148,22 @@ export function useHomeData() {
   }, []);
 
   const addRoom = useCallback(async (name: string) => {
-    const allRoomsAutomated =
-      rooms.length > 0 && rooms.every((room) => automatedRoomIds.includes(room.id));
+    const allRoomsHeatingEnabled =
+      rooms.length > 0 && rooms.every((room) => heatingAiRoomIds.includes(room.id));
+    const allRoomsLightingEnabled =
+      rooms.length > 0 && rooms.every((room) => lightingAiRoomIds.includes(room.id));
     const room = await createRoom(name);
     mutationVersion.current += 1;
     setRooms((current) => [...current, room]);
-    if (allRoomsAutomated) {
-      setAutomatedRoomIds((current) => [...current, room.id]);
+    if (allRoomsHeatingEnabled) {
+      setHeatingAiRoomIds((current) => [...current, room.id]);
     }
+    if (allRoomsLightingEnabled) {
+      setLightingAiRoomIds((current) => [...current, room.id]);
+    }
+    setAutomationEnabledState(allRoomsHeatingEnabled && allRoomsLightingEnabled);
     return room;
-  }, [automatedRoomIds, rooms]);
+  }, [heatingAiRoomIds, lightingAiRoomIds, rooms]);
 
   const renameRoom = useCallback(async (roomId: string, name: string) => {
     const room = await renameRoomApi(roomId, name);
@@ -155,7 +180,8 @@ export function useHomeData() {
     setRooms(snapshot.rooms);
     setDevices(snapshot.devices);
     setAutomationEnabledState(snapshot.automationEnabled);
-    setAutomatedRoomIds(snapshot.automatedRoomIds);
+    setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+    setLightingAiRoomIds(snapshot.lightingAiRoomIds);
     setLocalTime(snapshot.localTime);
     setTimeOverrideState(snapshot.timeOverride);
   }, []);
@@ -172,7 +198,8 @@ export function useHomeData() {
     setRooms(snapshot.rooms);
     setDevices(snapshot.devices);
     setAutomationEnabledState(snapshot.automationEnabled);
-    setAutomatedRoomIds(snapshot.automatedRoomIds);
+    setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+    setLightingAiRoomIds(snapshot.lightingAiRoomIds);
     setLocalTime(snapshot.localTime);
     setTimeOverrideState(snapshot.timeOverride);
   }, []);
@@ -186,18 +213,33 @@ export function useHomeData() {
           device.id === updatedDevice.id ? updatedDevice : device,
         ),
       );
-      if (updates.targetTemperature !== undefined && updatedDevice.roomId) {
-        const nextRoomIds = automatedRoomIds.filter(
+      let nextHeatingRoomIds = heatingAiRoomIds;
+      let nextLightingRoomIds = lightingAiRoomIds;
+      const manualHeatingChange =
+        updates.targetTemperature !== undefined ||
+        (updates.power !== undefined &&
+          updatedDevice.settings.targetTemperature !== undefined);
+      if (manualHeatingChange && updatedDevice.roomId) {
+        nextHeatingRoomIds = heatingAiRoomIds.filter(
           (roomId) => roomId !== updatedDevice.roomId,
         );
-        setAutomatedRoomIds(nextRoomIds);
-        setAutomationEnabledState(
-          rooms.length > 0 && rooms.every((room) => nextRoomIds.includes(room.id)),
-        );
+        setHeatingAiRoomIds(nextHeatingRoomIds);
       }
+      if (
+        (updates.brightness !== undefined || updates.color !== undefined) &&
+        updatedDevice.roomId
+      ) {
+        nextLightingRoomIds = lightingAiRoomIds.filter(
+          (roomId) => roomId !== updatedDevice.roomId,
+        );
+        setLightingAiRoomIds(nextLightingRoomIds);
+      }
+      setAutomationEnabledState(
+        everyRoomHasAllAi(rooms, nextHeatingRoomIds, nextLightingRoomIds),
+      );
       return updatedDevice;
     },
-    [automatedRoomIds, rooms],
+    [heatingAiRoomIds, lightingAiRoomIds, rooms],
   );
 
   const moveDevice = useCallback(
@@ -238,7 +280,8 @@ export function useHomeData() {
       setRooms(snapshot.rooms);
       setDevices(snapshot.devices);
       setAutomationEnabledState(snapshot.automationEnabled);
-      setAutomatedRoomIds(snapshot.automatedRoomIds);
+      setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+      setLightingAiRoomIds(snapshot.lightingAiRoomIds);
       setLocalTime(snapshot.localTime);
       setTimeOverrideState(snapshot.timeOverride);
     } catch (toggleError) {
@@ -251,16 +294,17 @@ export function useHomeData() {
   }, []);
 
   const changeRoomAutomation = useCallback(
-    async (roomId: string, enabled: boolean) => {
+    async (roomId: string, category: AiCategory, enabled: boolean) => {
       setAutomationPending(true);
       setAutomationError("");
       try {
-        const snapshot = await setRoomAiAutomation(roomId, enabled);
+        const snapshot = await setRoomAiAutomation(roomId, category, enabled);
         mutationVersion.current += 1;
         setRooms(snapshot.rooms);
         setDevices(snapshot.devices);
         setAutomationEnabledState(snapshot.automationEnabled);
-        setAutomatedRoomIds(snapshot.automatedRoomIds);
+        setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+        setLightingAiRoomIds(snapshot.lightingAiRoomIds);
         setLocalTime(snapshot.localTime);
         setTimeOverrideState(snapshot.timeOverride);
       } catch (toggleError) {
@@ -274,6 +318,46 @@ export function useHomeData() {
     [],
   );
 
+  const enableHeatingEverywhere = useCallback(async () => {
+    setAutomationPending(true);
+    setAutomationError("");
+    try {
+      const snapshot = await enableHeatingAiEverywhere();
+      mutationVersion.current += 1;
+      setRooms(snapshot.rooms);
+      setDevices(snapshot.devices);
+      setAutomationEnabledState(snapshot.automationEnabled);
+      setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+      setLightingAiRoomIds(snapshot.lightingAiRoomIds);
+    } catch (enableError) {
+      setAutomationError(
+        getErrorMessage(enableError, "Could not enable heating AI everywhere."),
+      );
+    } finally {
+      setAutomationPending(false);
+    }
+  }, []);
+
+  const enableAllTypesEverywhere = useCallback(async () => {
+    setAutomationPending(true);
+    setAutomationError("");
+    try {
+      const snapshot = await enableAllAiEverywhere();
+      mutationVersion.current += 1;
+      setRooms(snapshot.rooms);
+      setDevices(snapshot.devices);
+      setAutomationEnabledState(snapshot.automationEnabled);
+      setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+      setLightingAiRoomIds(snapshot.lightingAiRoomIds);
+    } catch (enableError) {
+      setAutomationError(
+        getErrorMessage(enableError, "Could not enable all AI types everywhere."),
+      );
+    } finally {
+      setAutomationPending(false);
+    }
+  }, []);
+
   const changeTimeOverride = useCallback(async (time: string | null) => {
     setTimePending(true);
     setTimeError("");
@@ -283,7 +367,8 @@ export function useHomeData() {
       setRooms(snapshot.rooms);
       setDevices(snapshot.devices);
       setAutomationEnabledState(snapshot.automationEnabled);
-      setAutomatedRoomIds(snapshot.automatedRoomIds);
+      setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
+      setLightingAiRoomIds(snapshot.lightingAiRoomIds);
       setLocalTime(snapshot.localTime);
       setTimeOverrideState(snapshot.timeOverride);
     } catch (changeError) {
@@ -313,11 +398,14 @@ export function useHomeData() {
     updateDeviceSettings,
     moveDevice,
     automationEnabled,
-    automatedRoomIds,
+    heatingAiRoomIds,
+    lightingAiRoomIds,
     automationPending,
     automationError,
     changeAutomation,
     changeRoomAutomation,
+    enableHeatingEverywhere,
+    enableAllTypesEverywhere,
     localTime,
     timeOverride,
     timePending,

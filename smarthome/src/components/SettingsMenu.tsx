@@ -11,6 +11,10 @@ type SettingsMenuProps = {
   timePending: boolean;
   timeError: string;
   onTimeOverride: (time: string | null) => Promise<void>;
+  aiPending: boolean;
+  aiError: string;
+  onEnableHeatingEverywhere: () => Promise<void>;
+  onEnableAllTypesEverywhere: () => Promise<void>;
 };
 
 export function SettingsMenu({
@@ -22,6 +26,10 @@ export function SettingsMenu({
   timePending,
   timeError,
   onTimeOverride,
+  aiPending,
+  aiError,
+  onEnableHeatingEverywhere,
+  onEnableAllTypesEverywhere,
 }: SettingsMenuProps) {
   const [draftTime, setDraftTime] = useState(timeOverride ?? localTime);
   const [editingTime, setEditingTime] = useState(false);
@@ -42,7 +50,29 @@ export function SettingsMenu({
         <span aria-hidden="true">⚙</span>
       </summary>
       <div className="settings-panel">
-        <p className="settings-title">Appearance</p>
+        <p className="settings-title">AI controls</p>
+        <div className="ai-bulk-actions">
+          <button
+            disabled={aiPending}
+            onClick={() => void onEnableHeatingEverywhere()}
+            type="button"
+          >
+            Enable AI in all rooms
+          </button>
+          <button
+            disabled={aiPending}
+            onClick={() => void onEnableAllTypesEverywhere()}
+            type="button"
+          >
+            Enable all AI types in all rooms
+          </button>
+        </div>
+        {aiError && (
+          <p className="settings-error" role="alert">
+            {aiError}
+          </p>
+        )}
+        <p className="settings-title appearance-settings-title">Appearance</p>
         <div className="appearance-toggle-row">
           <span>{appearance === "dark" ? "Dark mode" : "Light mode"}</span>
           <button

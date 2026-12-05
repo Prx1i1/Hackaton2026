@@ -31,11 +31,14 @@ function App() {
     updateDeviceSettings,
     moveDevice,
     automationEnabled,
-    automatedRoomIds,
+    heatingAiRoomIds,
+    lightingAiRoomIds,
     automationPending,
     automationError,
     changeAutomation,
     changeRoomAutomation,
+    enableHeatingEverywhere,
+    enableAllTypesEverywhere,
     localTime,
     timeOverride,
     timePending,
@@ -96,6 +99,10 @@ function App() {
             onAppearanceChange={setAppearance}
             localTime={localTime}
             onTimeOverride={changeTimeOverride}
+            aiPending={automationPending}
+            aiError={automationError}
+            onEnableHeatingEverywhere={enableHeatingEverywhere}
+            onEnableAllTypesEverywhere={enableAllTypesEverywhere}
             timeError={timeError}
             timeOverride={timeOverride}
             timePending={timePending}
@@ -237,7 +244,8 @@ function App() {
                 return (
                   <RoomCard
                     devices={roomDevices}
-                    aiEnabled={automatedRoomIds.includes(room.id)}
+                    heatingAiEnabled={heatingAiRoomIds.includes(room.id)}
+                    lightingAiEnabled={lightingAiRoomIds.includes(room.id)}
                     key={room.id}
                     onSelectRoom={setSelectedRoom}
                     room={room}
@@ -308,11 +316,16 @@ function App() {
           onUpdateDevice={async (deviceId, updates) => {
             await updateDeviceSettings(deviceId, updates);
           }}
-          aiEnabled={automatedRoomIds.includes(currentSelectedRoom.id)}
+          heatingAiEnabled={heatingAiRoomIds.includes(currentSelectedRoom.id)}
+          lightingAiEnabled={lightingAiRoomIds.includes(currentSelectedRoom.id)}
           aiError={automationError}
           aiPending={automationPending}
-          onChangeAi={(enabled) => {
-            void changeRoomAutomation(currentSelectedRoom.id, enabled);
+          onChangeAi={(category, enabled) => {
+            void changeRoomAutomation(
+              currentSelectedRoom.id,
+              category,
+              enabled,
+            );
           }}
           room={currentSelectedRoom}
           rooms={rooms}

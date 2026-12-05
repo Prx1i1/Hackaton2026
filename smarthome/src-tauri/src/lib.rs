@@ -32,6 +32,8 @@ pub fn run() {
             home::move_device,
             home::set_ai_automation,
             home::set_room_ai_automation,
+            home::enable_heating_ai_everywhere,
+            home::enable_all_ai_everywhere,
             home::set_time_override,
             home::set_device_settings,
             model::record_action,

@@ -5,11 +5,18 @@ import "./RoomCard.css";
 type RoomCardProps = {
   room: Room;
   devices: Device[];
-  aiEnabled: boolean;
+  heatingAiEnabled: boolean;
+  lightingAiEnabled: boolean;
   onSelectRoom: (room: Room) => void;
 };
 
-export function RoomCard({ room, devices, aiEnabled, onSelectRoom }: RoomCardProps) {
+export function RoomCard({
+  room,
+  devices,
+  heatingAiEnabled,
+  lightingAiEnabled,
+  onSelectRoom,
+}: RoomCardProps) {
   const activeCount = devices.filter((device) => isActive(device.status)).length;
   const climateDevice = devices.find(
     (device) =>
@@ -43,9 +50,14 @@ export function RoomCard({ room, devices, aiEnabled, onSelectRoom }: RoomCardPro
       <p className="room-card-meta">
         {activeCount > 0 ? `${activeCount} active` : "All quiet"}
       </p>
-      <span className={`room-ai-indicator${aiEnabled ? " is-enabled" : ""}`}>
-        AI {aiEnabled ? "on" : "off"}
-      </span>
+      <div className="room-ai-indicators">
+        <span className={`room-ai-indicator${heatingAiEnabled ? " is-enabled" : ""}`}>
+          Heat AI {heatingAiEnabled ? "on" : "off"}
+        </span>
+        <span className={`room-ai-indicator${lightingAiEnabled ? " is-enabled" : ""}`}>
+          Light AI {lightingAiEnabled ? "on" : "off"}
+        </span>
+      </div>
       <div className="room-climate-strip" aria-label="Room climate">
         <span>
           <span aria-hidden="true">⌁</span>
