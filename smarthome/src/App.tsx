@@ -4,10 +4,14 @@ import { AiAutomationToggle } from "./components/AiAutomationToggle";
 import { RoomCard } from "./components/RoomCard";
 import { RoomEditorDialog } from "./components/RoomEditorDialog";
 import { RoomDetailsDialog } from "./components/RoomDetailsDialog";
+import { ScenesPanel } from "./components/ScenesPanel";
+import { DemoScenarios } from "./components/DemoScenarios";
 import { SafetyAlerts } from "./components/SafetyAlerts";
 import { SettingsMenu } from "./components/SettingsMenu";
+import { SafetyHistoryDialog } from "./components/SafetyHistoryDialog";
 import { useAppearance } from "./hooks/useAppearance";
 import { useHomeData } from "./hooks/useHomeData";
+import { useSafetyMonitor } from "./hooks/useSafetyMonitor";
 import type { Device, Room } from "./types";
 import { isActive } from "./utils/devices";
 import "./App.css";
@@ -38,6 +42,7 @@ function App() {
     automationError,
     changeAutomation,
     changeRoomAutomation,
+    holdRoomAi,
     enableHeatingEverywhere,
     enableAllTypesEverywhere,
     localTime,
@@ -45,10 +50,22 @@ function App() {
     timePending,
     timeError,
     changeTimeOverride,
+    scenes,
+    captureScene,
+    activateScene,
+    deleteScene,
+    heatingHoldUntilByRoom,
+    lightingHoldUntilByRoom,
+    energyPricePerKwh,
+    updateEnergyPrice,
+    activeDemoScenario,
+    changeDemoScenario,
   } = useHomeData();
   const { appearance, setAppearance, nativeThemeError } = useAppearance();
+  const safety = useSafetyMonitor(devices, rooms);
   const [addingDevice, setAddingDevice] = useState(false);
   const [editingRooms, setEditingRooms] = useState(false);
+  const [showSafetyHistory, setShowSafetyHistory] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
 
   const activeDevices = devices.filter((device) => isActive(device.status)).length;
@@ -88,6 +105,15 @@ function App() {
                   ? "Sync issue"
                   : "Connected"}
           </span>
+          <button
+            className="alert-history-button"
+            onClick={() => setShowSafetyHistory(true)}
+            type="button"
+          >
+            Alerts{ safety.activeAlerts.length > 0
+              ? ` · ${safety.activeAlerts.length}`
+              : ""}
+          </button>
           <AiAutomationToggle
             enabled={automationEnabled}
             error={automationError}
@@ -106,6 +132,8 @@ function App() {
             onChangeAllAi={changeAutomation}
             onEnableHeatingEverywhere={enableHeatingEverywhere}
             onEnableAllTypesEverywhere={enableAllTypesEverywhere}
+            energyPricePerKwh={energyPricePerKwh}
+            onEnergyPriceChange={updateEnergyPrice}
             timeError={timeError}
             timeOverride={timeOverride}
             timePending={timePending}
@@ -130,7 +158,18 @@ function App() {
         </section>
 
         {!loading && !error && (
-          <SafetyAlerts devices={devices} rooms={rooms} />
+          <SafetyAlerts
+            alerts={safety.activeAlerts}
+            events={safety.events}
+            notificationsEnabled={safety.notificationsEnabled}
+            notificationError={safety.notificationError}
+            onAcknowledge={safety.acknowledge}
+            onDisableNotifications={safety.disableNotifications}
+            onEnableNotifications={() => {
+              void safety.enableNotifications();
+            }}
+            rooms={rooms}
+          />
         )}
 
         <section className="summary-grid" aria-label="Home summary">
@@ -156,6 +195,20 @@ function App() {
             </div>
           </article>
         </section>
+
+        <ScenesPanel
+          localTime={localTime}
+          onActivate={activateScene}
+          onCapture={captureScene}
+          onDelete={deleteScene}
+          pending={loading}
+          scenes={scenes}
+        />
+        <DemoScenarios
+          activeScenario={activeDemoScenario}
+          onChange={changeDemoScenario}
+          pending={loading}
+        />
 
         <section className="rooms-section">
           {refreshError && (
@@ -331,8 +384,32 @@ function App() {
               enabled,
             );
           }}
+          onHoldAi={(category, durationMinutes) => {
+            void holdRoomAi(currentSelectedRoom.id, category, durationMinutes);
+          }}
+          heatingHoldUntil={heatingHoldUntilByRoom[currentSelectedRoom.id]}
+          lightingHoldUntil={lightingHoldUntilByRoom[currentSelectedRoom.id]}
+          localTime={localTime}
+          outdoorTemperature={outdoorTemperature}
+          energyPricePerKwh={energyPricePerKwh}
           room={currentSelectedRoom}
           rooms={rooms}
+          safetyAlerts={safety.activeAlerts}
+          safetyEvents={safety.events}
+          onAcknowledgeSafetyAlert={safety.acknowledge}
+          notificationsEnabled={safety.notificationsEnabled}
+          notificationError={safety.notificationError}
+          onEnableNotifications={() => {
+            void safety.enableNotifications();
+          }}
+          onDisableNotifications={safety.disableNotifications}
+        />
+      )}
+      {showSafetyHistory && (
+        <SafetyHistoryDialog
+          events={safety.events}
+          onAcknowledge={safety.acknowledge}
+          onClose={() => setShowSafetyHistory(false)}
         />
       )}
     </div>

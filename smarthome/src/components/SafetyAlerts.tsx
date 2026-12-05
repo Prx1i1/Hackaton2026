@@ -1,14 +1,34 @@
-import type { Device, Room } from "../types";
-import { getSafetyAlerts } from "../utils/safety";
+import type { Room } from "../types";
+import type { SafetyAlertEvent } from "../hooks/useSafetyMonitor";
+import type { SafetyAlert } from "../utils/safety";
 
 type SafetyAlertsProps = {
-  devices: Device[];
+  alerts: SafetyAlert[];
+  events: SafetyAlertEvent[];
   rooms: Room[];
   roomId?: string;
+  notificationsEnabled: boolean;
+  notificationError: string;
+  onAcknowledge: (eventId: string) => void;
+  onEnableNotifications: () => void;
+  onDisableNotifications: () => void;
 };
 
-export function SafetyAlerts({ devices, rooms, roomId }: SafetyAlertsProps) {
-  const alerts = getSafetyAlerts(devices, rooms, roomId);
+export function SafetyAlerts({
+  alerts,
+  events,
+  rooms,
+  roomId,
+  notificationsEnabled,
+  notificationError,
+  onAcknowledge,
+  onEnableNotifications,
+  onDisableNotifications,
+}: SafetyAlertsProps) {
+  const roomName = rooms.find((room) => room.id === roomId)?.name;
+  const visibleAlerts = roomId
+    ? alerts.filter((alert) => alert.roomName === roomName)
+    : alerts;
 
   return (
     <section
@@ -19,16 +39,40 @@ export function SafetyAlerts({ devices, rooms, roomId }: SafetyAlertsProps) {
       <div className="safety-alerts-heading">
         <strong>{roomId ? "Room safety" : "Safety checks"}</strong>
         <span>
-          {alerts.length === 0
+          {visibleAlerts.length === 0
             ? "All sensors normal"
-            : `${alerts.length} ${alerts.length === 1 ? "alert" : "alerts"}`}
+            : `${visibleAlerts.length} ${visibleAlerts.length === 1 ? "alert" : "alerts"}`}
         </span>
+        {!roomId && (
+          <button
+            className="notification-preference"
+            onClick={
+              notificationsEnabled
+                ? onDisableNotifications
+                : onEnableNotifications
+            }
+            type="button"
+          >
+            {notificationsEnabled
+              ? "Desktop alerts on"
+              : "Enable desktop alerts"}
+          </button>
+        )}
       </div>
-      {alerts.length === 0 ? (
+      {notificationError && !roomId && (
+        <p className="notification-error" role="status">
+          {notificationError}
+        </p>
+      )}
+      {visibleAlerts.length === 0 ? (
         <p className="safety-clear">Smoke, leak, temperature, and air-quality readings are normal.</p>
       ) : (
         <div className="safety-alert-list">
-          {alerts.map((alert) => (
+          {visibleAlerts.map((alert) => {
+            const event = events.find(
+              (item) => item.alert.id === alert.id && item.resolvedAt === null,
+            );
+            return (
             <article
               className={`safety-alert is-${alert.severity}`}
               key={alert.id}
@@ -42,9 +86,19 @@ export function SafetyAlerts({ devices, rooms, roomId }: SafetyAlertsProps) {
                 <p>
                   {alert.roomName} · {alert.deviceName}: {alert.description}
                 </p>
+                {event && !event.acknowledged && (
+                  <button
+                    className="safety-acknowledge"
+                    onClick={() => onAcknowledge(event.eventId)}
+                    type="button"
+                  >
+                    Acknowledge
+                  </button>
+                )}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

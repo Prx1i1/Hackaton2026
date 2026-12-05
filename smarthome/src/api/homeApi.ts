@@ -3,9 +3,12 @@ import type {
   Device,
   DeviceSettings,
   DeviceSettingsUpdate,
+  DemoScenario,
   HomeSnapshot,
   NewDevice,
   Room,
+  Scene,
+  SceneSchedule,
   TemperatureSample,
 } from "../types";
 
@@ -92,7 +95,10 @@ function isDeviceSettings(value: unknown): value is DeviceSettings {
       (typeof value.batteryLevel === "number" &&
         Number.isInteger(value.batteryLevel) &&
         value.batteryLevel >= 0 &&
-        value.batteryLevel <= 100))
+        value.batteryLevel <= 100)) &&
+    (value.lastReportedAt === undefined ||
+      (typeof value.lastReportedAt === "number" &&
+        Number.isInteger(value.lastReportedAt)))
   );
 }
 
@@ -107,7 +113,75 @@ function isTemperatureSample(value: unknown): value is TemperatureSample {
     typeof value.humidity === "number" &&
     Number.isInteger(value.humidity) &&
     value.humidity >= 0 &&
-    value.humidity <= 100
+    value.humidity <= 100 &&
+    (value.targetTemperature === undefined ||
+      (typeof value.targetTemperature === "number" &&
+        Number.isFinite(value.targetTemperature))) &&
+    (value.targetChangeSource === undefined ||
+      value.targetChangeSource === "manual" ||
+      value.targetChangeSource === "AI" ||
+      value.targetChangeSource === "scene") &&
+    typeof value.estimatedPowerWatts === "number" &&
+    Number.isFinite(value.estimatedPowerWatts) &&
+    typeof value.estimatedEnergyWh === "number" &&
+    Number.isFinite(value.estimatedEnergyWh)
+  );
+}
+
+function isSceneSchedule(value: unknown): value is SceneSchedule {
+  return (
+    isRecord(value) &&
+    isTime(value.time) &&
+    Array.isArray(value.days) &&
+    value.days.length > 0 &&
+    value.days.every(
+      (day) => typeof day === "number" && Number.isInteger(day) && day >= 0 && day < 7,
+    )
+  );
+}
+
+function isScene(value: unknown): value is Scene {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    Array.isArray(value.actions) &&
+    value.actions.every(
+      (action) =>
+        isRecord(action) &&
+        typeof action.deviceId === "string" &&
+        (action.power === null || typeof action.power === "boolean") &&
+        (action.brightness === null ||
+          (typeof action.brightness === "number" &&
+            Number.isInteger(action.brightness) &&
+            action.brightness >= 0 &&
+            action.brightness <= 100)) &&
+        (action.color === null ||
+          (typeof action.color === "string" &&
+            /^#[\da-fA-F]{6}$/.test(action.color))) &&
+        (action.targetTemperature === null ||
+          (typeof action.targetTemperature === "number" &&
+            Number.isFinite(action.targetTemperature))) &&
+        (action.targetHumidity === null ||
+          (typeof action.targetHumidity === "number" &&
+            Number.isInteger(action.targetHumidity))) &&
+        (action.position === null ||
+          (typeof action.position === "number" &&
+            Number.isInteger(action.position)))
+    ) &&
+    (value.schedule === null || isSceneSchedule(value.schedule)) &&
+    (value.lastTriggeredDay === null ||
+      (typeof value.lastTriggeredDay === "number" &&
+        Number.isInteger(value.lastTriggeredDay)))
+  );
+}
+
+function isNumberRecord(value: unknown): value is Record<string, number> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (item) => typeof item === "number" && Number.isFinite(item),
+    )
   );
 }
 
@@ -126,7 +200,23 @@ function isHomeSnapshot(value: unknown): value is HomeSnapshot {
     isTime(value.localTime) &&
     (value.timeOverride === null || isTime(value.timeOverride)) &&
     typeof value.outdoorTemperature === "number" &&
-    Number.isFinite(value.outdoorTemperature)
+    Number.isFinite(value.outdoorTemperature) &&
+    typeof value.energyPricePerKwh === "number" &&
+    Number.isFinite(value.energyPricePerKwh) &&
+    Array.isArray(value.scenes) &&
+    value.scenes.every(isScene) &&
+    isNumberRecord(value.heatingHoldUntilByRoom) &&
+    isNumberRecord(value.lightingHoldUntilByRoom) &&
+    (value.activeDemoScenario === null ||
+      [
+        "co2-spike",
+        "smoke-alarm",
+        "water-leak",
+        "overheat",
+        "low-battery",
+        "sensor-offline",
+        "heat-wave",
+      ].includes(String(value.activeDemoScenario)))
   );
 }
 
@@ -150,8 +240,9 @@ export async function fetchHome(signal: AbortSignal): Promise<HomeSnapshot> {
 
 export async function fetchTemperatureHistory(
   roomId: string,
+  hours: 6 | 24 | 168,
 ): Promise<TemperatureSample[]> {
-  const result: unknown = await invoke("get_temperature_history", { roomId });
+  const result: unknown = await invoke("get_temperature_history", { roomId, hours });
   if (!Array.isArray(result) || !result.every(isTemperatureSample)) {
     throw new Error(
       "The Tauri temperature-history command returned an unexpected response.",
@@ -269,6 +360,67 @@ export async function enableAllAiEverywhere(): Promise<HomeSnapshot> {
   const result: unknown = await invoke("enable_all_ai_everywhere");
   if (!isHomeSnapshot(result)) {
     throw new Error("The Tauri all-AI command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function createScene(
+  name: string,
+  schedule: SceneSchedule | null,
+): Promise<Scene> {
+  const result: unknown = await invoke("create_scene", { name, schedule });
+  if (!isScene(result)) {
+    throw new Error("The Tauri create-scene command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function activateScene(sceneId: string): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("activate_scene", { sceneId });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri activate-scene command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function removeScene(sceneId: string): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("delete_scene", { sceneId });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri delete-scene command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setRoomAiHold(
+  roomId: string,
+  category: "heating" | "lighting",
+  durationMinutes: number,
+): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("set_room_ai_hold", {
+    roomId,
+    category,
+    durationMinutes,
+  });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri room AI-hold command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setEnergyPrice(pricePerKwh: number): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("set_energy_price", { pricePerKwh });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri energy-price command returned an unexpected response.");
+  }
+  return result;
+}
+
+export async function setDemoScenario(
+  scenario: DemoScenario | null,
+): Promise<HomeSnapshot> {
+  const result: unknown = await invoke("set_demo_scenario", { scenario });
+  if (!isHomeSnapshot(result)) {
+    throw new Error("The Tauri demo-scenario command returned an unexpected response.");
   }
   return result;
 }

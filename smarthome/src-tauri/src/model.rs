@@ -175,8 +175,7 @@ impl RoomModel {
         for sample in &mut samples {
             match sample.features.len() {
                 2 => {
-                    sample.features =
-                        preference_features(sample.features[1], 720);
+                    sample.features = preference_features(sample.features[1], 720);
                 }
                 3 => {}
                 4 => {
@@ -682,12 +681,7 @@ pub fn record_action(
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .record_user_action(
-            &room_id,
-            humidity,
-            time_of_day,
-            user_setpoint,
-        )
+        .record_user_action(&room_id, humidity, time_of_day, user_setpoint)
 }
 
 pub fn record_environment_samples(samples: Vec<ClimateTrainingSample>) -> Result<(), String> {
@@ -790,10 +784,7 @@ mod tests {
             weight: DEFAULT_SAMPLE_WEIGHT,
         };
         let migrated = RoomModel::from_preference_samples(vec![previous_time_aware_sample]);
-        assert_eq!(
-            migrated.samples[0].features,
-            vec![45.0, 0.0, 1.0]
-        );
+        assert_eq!(migrated.samples[0].features, vec![45.0, 0.0, 1.0]);
 
         let current_time_aware_sample = Sample {
             features: vec![20.0, 25.0, 48.0, 0.0, 1.0],
@@ -801,10 +792,7 @@ mod tests {
             weight: DEFAULT_SAMPLE_WEIGHT,
         };
         let migrated = RoomModel::from_preference_samples(vec![current_time_aware_sample]);
-        assert_eq!(
-            migrated.samples[0].features,
-            vec![48.0, 0.0, 1.0]
-        );
+        assert_eq!(migrated.samples[0].features, vec![48.0, 0.0, 1.0]);
 
         let current_preference_sample = Sample {
             features: vec![48.0, 0.0, -1.0],
@@ -895,9 +883,8 @@ mod tests {
 
         assert!(desired >= 27.0, "expected high setpoint, got {desired}");
 
-        let saved_room = RoomModel::from_preference_samples(
-            manager.rooms["living-room"].samples.clone(),
-        );
+        let saved_room =
+            RoomModel::from_preference_samples(manager.rooms["living-room"].samples.clone());
         let restored = saved_room
             .predict_raw(&preference_features(48.0, 720))
             .unwrap();
@@ -929,7 +916,9 @@ mod tests {
         let features = controller_features(18.0, 5.0, 21.0, 45.0, 360);
         let target = target_controller_setpoint(18.0, 5.0, 21.0);
         let mut controller = RoomModel::new(CONTROLLER_FEATURE_COUNT);
-        controller.learn(&features, target, DEFAULT_SAMPLE_WEIGHT).unwrap();
+        controller
+            .learn(&features, target, DEFAULT_SAMPLE_WEIGHT)
+            .unwrap();
 
         assert_eq!(controller.samples.len(), 1);
         assert_eq!(controller.samples[0].features, features);

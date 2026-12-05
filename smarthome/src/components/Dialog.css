@@ -30,6 +30,97 @@
   width: min(100%, 820px);
 }
 
+.safety-history-dialog {
+  width: min(100%, 720px);
+}
+
+.safety-history-list {
+  display: grid;
+  gap: 9px;
+}
+
+.safety-history-event {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #dfe9dc;
+  border-radius: 10px;
+  background: #f7faf5;
+}
+
+.safety-history-event.is-warning {
+  border-color: #efdfbf;
+  background: #fffaf0;
+}
+
+.safety-history-event.is-critical {
+  border-color: #f0d0c8;
+  background: #fff7f4;
+}
+
+.safety-history-event strong {
+  font-size: 12px;
+}
+
+.safety-history-event p {
+  margin: 4px 0 0;
+  color: #78837a;
+  font-size: 10px;
+}
+
+.safety-history-event small,
+.safety-history-empty {
+  display: block;
+  margin-top: 6px;
+  color: #879188;
+  font-size: 10px;
+}
+
+.safety-history-event button {
+  flex: 0 0 auto;
+  padding: 6px 8px;
+  border: 1px solid #dfe6dc;
+  border-radius: 7px;
+  color: #526357;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+}
+
+.ai-explanation,
+.ai-hold-status {
+  margin: 8px 0 0;
+  color: #64746a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.ai-hold-button,
+.ai-hold-status button {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 1px solid #dfe6dc;
+  border-radius: 8px;
+  color: #41624d;
+  background: #f7faf6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.ai-hold-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-hold-status button {
+  margin-top: 0;
+}
+
 .room-editor-intro {
   margin: -7px 0 16px;
   color: #78837a;
@@ -419,6 +510,29 @@
   font-size: 10px;
 }
 
+.history-range-picker {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.history-range-picker button {
+  padding: 6px 9px;
+  border: 1px solid #dfe6dc;
+  border-radius: 8px;
+  color: #647166;
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.history-range-picker button[aria-pressed="true"] {
+  border-color: #557a59;
+  color: #fff;
+  background: #557a59;
+}
+
 .history-current-reading {
   color: #486c4e;
   font-size: 11px;
@@ -452,8 +566,144 @@
   vector-effect: non-scaling-stroke;
 }
 
+.temperature-chart-svg .temperature-target-line {
+  stroke: #c28b45;
+  stroke-dasharray: 6 5;
+  stroke-width: 2;
+}
+
+.energy-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.energy-summary > span {
+  display: grid;
+  gap: 4px;
+  padding: 9px;
+  border: 1px solid #e8ece6;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.energy-summary strong {
+  color: #435d48;
+  font-size: 13px;
+}
+
+.energy-summary small,
+.history-legend {
+  color: #879188;
+  font-size: 9px;
+}
+
+.history-legend {
+  margin: 4px 0 12px;
+}
+
+.energy-chart {
+  margin-top: 8px;
+}
+
+.energy-chart > strong {
+  color: #53665a;
+  font-size: 10px;
+}
+
+.energy-chart .temperature-chart-svg {
+  height: 110px;
+  margin-top: 5px;
+}
+
 .temperature-chart-svg circle {
   fill: #557a59;
+}
+
+.temperature-chart-svg .target-change-marker {
+  stroke: #fff;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.temperature-chart-svg .target-change-manual,
+.target-change-legend .target-change-manual {
+  fill: #3787c5;
+}
+
+.temperature-chart-svg .target-change-AI,
+.target-change-legend .target-change-AI {
+  fill: #8c62b0;
+}
+
+.temperature-chart-svg .target-change-scene,
+.target-change-legend .target-change-scene {
+  fill: #cb8244;
+}
+
+.target-change-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: -5px 0 12px;
+}
+
+.target-change-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #879188;
+  font-size: 9px;
+}
+
+.target-change-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.target-change-legend .target-change-manual {
+  background: #3787c5;
+}
+
+.target-change-legend .target-change-AI {
+  background: #8c62b0;
+}
+
+.target-change-legend .target-change-scene {
+  background: #cb8244;
+}
+
+.humidity-chart {
+  margin: 14px 0;
+}
+
+.humidity-chart > strong {
+  color: #53665a;
+  font-size: 10px;
+}
+
+.humidity-chart-plot {
+  position: relative;
+  margin-top: 5px;
+  padding-left: 34px;
+}
+
+.humidity-chart .temperature-chart-svg {
+  height: 110px;
+}
+
+.humidity-chart-plot .chart-max-label {
+  top: 0;
+}
+
+.humidity-chart-plot .chart-min-label {
+  top: 85px;
+}
+
+.temperature-chart-svg .humidity-line {
+  stroke: #4b91a1;
 }
 
 .chart-max-label,
@@ -1026,8 +1276,63 @@
   background: #1a241e;
 }
 
+:root[data-theme="dark"] .energy-summary > span {
+  border-color: #364239;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .history-range-picker button {
+  border-color: #46564a;
+  color: #dce5dc;
+  background: #202a24;
+}
+
+:root[data-theme="dark"] .history-range-picker button[aria-pressed="true"] {
+  border-color: #8fb18b;
+  color: #162019;
+  background: #a6c39d;
+}
+
+:root[data-theme="dark"] .energy-summary strong,
+:root[data-theme="dark"] .energy-chart > strong,
+:root[data-theme="dark"] .humidity-chart > strong {
+  color: #c3d8bd;
+}
+
+:root[data-theme="dark"] .energy-summary small,
+:root[data-theme="dark"] .history-legend {
+  color: #a4b0a7;
+}
+
 :root[data-theme="dark"] .room-summary-stat {
   border-color: #364239;
+}
+
+:root[data-theme="dark"] .safety-history-event {
+  border-color: #364239;
+  background: #1a241e;
+}
+
+:root[data-theme="dark"] .safety-history-event.is-warning {
+  border-color: #756343;
+  background: #332e22;
+}
+
+:root[data-theme="dark"] .safety-history-event.is-critical {
+  border-color: #744941;
+  background: #362622;
+}
+
+:root[data-theme="dark"] .safety-history-event p,
+:root[data-theme="dark"] .safety-history-event small,
+:root[data-theme="dark"] .safety-history-empty {
+  color: #a4b0a7;
+}
+
+:root[data-theme="dark"] .safety-history-event button {
+  border-color: #46564a;
+  color: #dce5dc;
+  background: #202a24;
 }
 
 :root[data-theme="dark"] .room-summary-stat span,
@@ -1059,6 +1364,45 @@
 :root[data-theme="dark"] .temperature-chart-svg circle {
   stroke: #a6c39d;
   fill: #a6c39d;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg .target-change-marker {
+  stroke: #202a24;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg .target-change-manual,
+:root[data-theme="dark"] .target-change-legend .target-change-manual {
+  fill: #75b6e5;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg .target-change-AI,
+:root[data-theme="dark"] .target-change-legend .target-change-AI {
+  fill: #b69ad4;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg .target-change-scene,
+:root[data-theme="dark"] .target-change-legend .target-change-scene {
+  fill: #e4a775;
+}
+
+:root[data-theme="dark"] .target-change-legend .target-change-manual {
+  background: #75b6e5;
+}
+
+:root[data-theme="dark"] .target-change-legend .target-change-AI {
+  background: #b69ad4;
+}
+
+:root[data-theme="dark"] .target-change-legend .target-change-scene {
+  background: #e4a775;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg .humidity-line {
+  stroke: #78becb;
+}
+
+:root[data-theme="dark"] .temperature-chart-svg .temperature-target-line {
+  stroke: #d7ad72;
 }
 
 :root[data-theme="dark"] .sensor-reading-list > span {

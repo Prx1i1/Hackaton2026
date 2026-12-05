@@ -18,6 +18,8 @@ type SettingsMenuProps = {
   onChangeAllAi: (enabled: boolean) => void;
   onEnableHeatingEverywhere: () => Promise<void>;
   onEnableAllTypesEverywhere: () => Promise<void>;
+  energyPricePerKwh: number;
+  onEnergyPriceChange: (pricePerKwh: number) => Promise<void>;
 };
 
 export function SettingsMenu({
@@ -35,18 +37,49 @@ export function SettingsMenu({
   onChangeAllAi,
   onEnableHeatingEverywhere,
   onEnableAllTypesEverywhere,
+  energyPricePerKwh,
+  onEnergyPriceChange,
 }: SettingsMenuProps) {
   const [draftTime, setDraftTime] = useState(timeOverride ?? localTime);
   const [editingTime, setEditingTime] = useState(false);
+  const [energyPriceDraft, setEnergyPriceDraft] = useState(
+    energyPricePerKwh.toFixed(2),
+  );
+  const [energyPriceError, setEnergyPriceError] = useState("");
+  const [energyPricePending, setEnergyPricePending] = useState(false);
 
   useEffect(() => {
     if (!editingTime) setDraftTime(timeOverride ?? localTime);
   }, [editingTime, localTime, timeOverride]);
 
+  useEffect(() => {
+    setEnergyPriceDraft(energyPricePerKwh.toFixed(2));
+  }, [energyPricePerKwh]);
+
   async function submitTime(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await onTimeOverride(draftTime);
     setEditingTime(false);
+  }
+
+  async function submitEnergyPrice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const price = Number(energyPriceDraft);
+    if (!Number.isFinite(price) || price < 0 || price > 1000) {
+      setEnergyPriceError("Enter a price between 0 and 1000 per kWh.");
+      return;
+    }
+    setEnergyPricePending(true);
+    setEnergyPriceError("");
+    try {
+      await onEnergyPriceChange(price);
+    } catch (error) {
+      setEnergyPriceError(
+        error instanceof Error ? error.message : "Could not save energy price.",
+      );
+    } finally {
+      setEnergyPricePending(false);
+    }
   }
 
   return (
@@ -101,6 +134,28 @@ export function SettingsMenu({
             <span />
           </button>
         </div>
+        <form className="energy-price-form" onSubmit={submitEnergyPrice}>
+          <label htmlFor="energy-price">
+            Energy price / kWh
+            <input
+              id="energy-price"
+              max="1000"
+              min="0"
+              onChange={(event) => setEnergyPriceDraft(event.currentTarget.value)}
+              step="0.01"
+              type="number"
+              value={energyPriceDraft}
+            />
+          </label>
+          <button disabled={energyPricePending} type="submit">
+            {energyPricePending ? "Saving…" : "Save price"}
+          </button>
+          {energyPriceError && (
+            <p className="settings-error" role="alert">
+              {energyPriceError}
+            </p>
+          )}
+        </form>
         <form className="app-time-form" onSubmit={submitTime}>
           <label htmlFor="app-clock-time">
             App time

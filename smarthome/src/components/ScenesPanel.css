@@ -1,0 +1,199 @@
+.scenes-panel {
+  margin: 0 0 44px;
+  padding: 22px;
+  border: 1px solid #e6e9df;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.scenes-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.scenes-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.scenes-heading h2 {
+  margin: 0 0 5px;
+  font-size: 19px;
+}
+
+.scenes-heading p:last-child,
+.scene-note,
+.scene-empty {
+  margin: 0;
+  color: #78837a;
+  font-size: 12px;
+}
+
+.scene-capture-form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.scene-capture-form > label:first-child {
+  display: grid;
+  flex: 1 1 190px;
+  gap: 5px;
+  color: #59665c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scene-capture-form input[type="text"],
+.scene-capture-form input:not([type]) {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #dfe5dc;
+  border-radius: 9px;
+  color: #28332b;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+
+.scene-schedule-toggle,
+.scene-schedule-fields label,
+.scene-weekdays label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #59665c;
+  font-size: 11px;
+}
+
+.scene-schedule-fields {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.scene-schedule-fields > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.scene-schedule-fields input[type="time"] {
+  min-height: 34px;
+  padding: 0 7px;
+  border: 1px solid #dfe5dc;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+}
+
+.scene-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.scene-note {
+  margin-top: 12px;
+  font-size: 10px;
+}
+
+.scene-error {
+  margin: 10px 0 0;
+  color: #b64f43;
+  font-size: 12px;
+}
+
+.scene-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.scene-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e8ece6;
+  border-radius: 10px;
+  background: #fafbf9;
+}
+
+.scene-card > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.scene-card strong {
+  color: #34443a;
+  font-size: 12px;
+}
+
+.scene-card span {
+  color: #78837a;
+  font-size: 10px;
+}
+
+.scene-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.scene-actions button {
+  padding: 7px 10px;
+  border: 1px solid #dfe6dc;
+  border-radius: 8px;
+  color: #41624d;
+  background: #f7faf6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.scene-actions .scene-delete {
+  color: #a64f43;
+  background: #fff9f7;
+}
+
+.scene-actions button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+:root[data-theme="dark"] .scenes-panel {
+  border-color: #39453d;
+  background: #202a23;
+}
+
+:root[data-theme="dark"] .scenes-heading h2,
+:root[data-theme="dark"] .scene-card strong {
+  color: #e6ece4;
+}
+
+:root[data-theme="dark"] .scenes-heading p:last-child,
+:root[data-theme="dark"] .scene-note,
+:root[data-theme="dark"] .scene-empty,
+:root[data-theme="dark"] .scene-schedule-toggle,
+:root[data-theme="dark"] .scene-schedule-fields label,
+:root[data-theme="dark"] .scene-weekdays label,
+:root[data-theme="dark"] .scene-card span {
+  color: #a2afa5;
+}
+
+:root[data-theme="dark"] .scene-card {
+  border-color: #39453d;
+  background: #263129;
+}
+
+:root[data-theme="dark"] .scene-actions button {
+  border-color: #46564a;
+  color: #b8d2ba;
+  background: #2c3b30;
+}

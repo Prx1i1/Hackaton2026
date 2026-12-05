@@ -5,6 +5,8 @@ import { AiAutomationToggle } from "./AiAutomationToggle";
 import { SafetyAlerts } from "./SafetyAlerts";
 import { TemperatureHistory } from "./TemperatureHistory";
 import type { AiCategory, Device, DeviceSettingsUpdate, Room } from "../types";
+import type { SafetyAlertEvent } from "../hooks/useSafetyMonitor";
+import type { SafetyAlert } from "../utils/safety";
 import { deviceIcon, isActive, roomIcon, statusLabel } from "../utils/devices";
 
 type RoomDetailsDialogProps = {
@@ -23,6 +25,19 @@ type RoomDetailsDialogProps = {
   aiPending: boolean;
   aiError: string;
   onChangeAi: (category: AiCategory, enabled: boolean) => void;
+  onHoldAi: (category: AiCategory, durationMinutes: number) => void;
+  heatingHoldUntil?: number;
+  lightingHoldUntil?: number;
+  localTime: string;
+  outdoorTemperature: number;
+  energyPricePerKwh: number;
+  safetyAlerts: SafetyAlert[];
+  safetyEvents: SafetyAlertEvent[];
+  onAcknowledgeSafetyAlert: (eventId: string) => void;
+  notificationsEnabled: boolean;
+  notificationError: string;
+  onEnableNotifications: () => void;
+  onDisableNotifications: () => void;
 };
 
 export function RoomDetailsDialog({
@@ -38,6 +53,19 @@ export function RoomDetailsDialog({
   aiPending,
   aiError,
   onChangeAi,
+  onHoldAi,
+  heatingHoldUntil,
+  lightingHoldUntil,
+  localTime,
+  outdoorTemperature,
+  energyPricePerKwh,
+  safetyAlerts,
+  safetyEvents,
+  onAcknowledgeSafetyAlert,
+  notificationsEnabled,
+  notificationError,
+  onEnableNotifications,
+  onDisableNotifications,
 }: RoomDetailsDialogProps) {
   const activeCount = devices.filter((device) => isActive(device.status)).length;
   const thermostat = devices.find(
@@ -78,25 +106,107 @@ export function RoomDetailsDialog({
         )}
       </div>
 
-      <SafetyAlerts devices={devices} roomId={room.id} rooms={rooms} />
-      <TemperatureHistory roomId={room.id} />
+      <SafetyAlerts
+        alerts={safetyAlerts}
+        events={safetyEvents}
+        notificationsEnabled={notificationsEnabled}
+        notificationError={notificationError}
+        onAcknowledge={onAcknowledgeSafetyAlert}
+        onDisableNotifications={onDisableNotifications}
+        onEnableNotifications={onEnableNotifications}
+        roomId={room.id}
+        rooms={rooms}
+      />
+      <TemperatureHistory
+        energyPricePerKwh={energyPricePerKwh}
+        roomId={room.id}
+      />
       <div className="room-ai-controls">
-        <AiAutomationToggle
-          enabled={heatingAiEnabled}
-          error={aiError}
-          label={`Temperature preference AI · ${room.name}`}
-          note="Learns desired temperatures from time and humidity"
-          onChange={(enabled) => onChangeAi("heating", enabled)}
-          pending={aiPending}
-        />
-        <AiAutomationToggle
-          enabled={lightingAiEnabled}
-          error={aiError}
-          label={`Lighting AI · ${room.name}`}
-          note="Uses local time to set level and color"
-          onChange={(enabled) => onChangeAi("lighting", enabled)}
-          pending={aiPending}
-        />
+        <div>
+          <AiAutomationToggle
+            enabled={heatingAiEnabled}
+            error={aiError}
+            label={`Temperature preference AI · ${room.name}`}
+            note="Learns desired temperatures from time and humidity"
+            onChange={(enabled) => onChangeAi("heating", enabled)}
+            pending={aiPending}
+          />
+          {thermostat?.settings.targetTemperature !== undefined && (
+            <p className="ai-explanation">
+              {heatingAiEnabled
+                ? `AI setpoint ${thermostat.settings.targetTemperature.toFixed(1)}°C. It considers indoor temperature, outdoor temperature (${outdoorTemperature.toFixed(1)}°C), humidity, and ${localTime}.`
+                : `Manual setpoint ${thermostat.settings.targetTemperature.toFixed(1)}°C.`}
+            </p>
+          )}
+          {heatingHoldUntil && heatingHoldUntil * 1000 > Date.now() ? (
+            <p className="ai-hold-status">
+              Held until {new Date(heatingHoldUntil * 1000).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              <button
+                disabled={aiPending}
+                onClick={() => onHoldAi("heating", 0)}
+                type="button"
+              >
+                Resume now
+              </button>
+            </p>
+          ) : heatingAiEnabled ? (
+            <button
+              className="ai-hold-button"
+              disabled={aiPending}
+              onClick={() => onHoldAi("heating", 60)}
+              type="button"
+            >
+              Hold heating AI for 1 hour
+            </button>
+          ) : null}
+        </div>
+        <div>
+          <AiAutomationToggle
+            enabled={lightingAiEnabled}
+            error={aiError}
+            label={`Lighting AI · ${room.name}`}
+            note="Uses local time to set level and color"
+            onChange={(enabled) => onChangeAi("lighting", enabled)}
+            pending={aiPending}
+          />
+          {lightingHoldUntil && lightingHoldUntil * 1000 > Date.now() ? (
+            <p className="ai-hold-status">
+              Held until {new Date(lightingHoldUntil * 1000).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              <button
+                disabled={aiPending}
+                onClick={() => onHoldAi("lighting", 0)}
+                type="button"
+              >
+                Resume now
+              </button>
+            </p>
+          ) : lightingAiEnabled ? (
+            <button
+              className="ai-hold-button"
+              disabled={aiPending}
+              onClick={() => onHoldAi("lighting", 60)}
+              type="button"
+            >
+              Hold lighting AI for 1 hour
+            </button>
+          ) : null}
+          {lightingAiEnabled &&
+            devices.some((device) => device.settings.brightness !== undefined) && (
+              <p className="ai-explanation">
+                AI uses {localTime} to select light level and color. The current
+                room level is{" "}
+                {devices.find((device) => device.settings.brightness !== undefined)
+                  ?.settings.brightness ?? 0}
+                %.
+              </p>
+            )}
+        </div>
       </div>
 
       <div className="room-appliance-heading">

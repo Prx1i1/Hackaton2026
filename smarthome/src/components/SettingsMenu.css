@@ -142,6 +142,50 @@
   border-top: 1px solid #e8ece6;
 }
 
+.energy-price-form {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #e8ece6;
+}
+
+.energy-price-form label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #3c4840;
+  font-size: 11px;
+}
+
+.energy-price-form input {
+  width: 82px;
+  padding: 6px;
+  border: 1px solid #dfe5dc;
+  border-radius: 7px;
+  color: #344239;
+  background: #fff;
+  font: inherit;
+}
+
+.energy-price-form button {
+  min-height: 31px;
+  padding: 5px 8px;
+  border: 1px solid #dfe5dc;
+  border-radius: 7px;
+  color: #526357;
+  background: #f8faf6;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.energy-price-form button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
 .app-time-form label {
   display: flex;
   align-items: center;
@@ -149,6 +193,21 @@
   gap: 8px;
   color: #3c4840;
   font-size: 12px;
+}
+
+:root[data-theme="dark"] .energy-price-form,
+:root[data-theme="dark"] .app-time-form {
+  border-color: #39483e;
+}
+
+:root[data-theme="dark"] .energy-price-form label {
+  color: #dce5dc;
+}
+
+:root[data-theme="dark"] .energy-price-form input {
+  border-color: #53665a;
+  color: #e5ebe5;
+  background: #1a241e;
 }
 
 .app-time-form input {
