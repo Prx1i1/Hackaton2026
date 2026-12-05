@@ -15,6 +15,7 @@ type SliderProps = {
   formatValue: (value: number) => string;
   onChange: (value: number) => void;
   disabled: boolean;
+  currentMarker?: number;
 };
 
 function SettingSlider({
@@ -26,26 +27,54 @@ function SettingSlider({
   formatValue,
   onChange,
   disabled,
+  currentMarker,
 }: SliderProps) {
+  const markerPosition =
+    currentMarker === undefined
+      ? undefined
+      : ((Math.min(max, Math.max(min, currentMarker)) - min) / (max - min)) *
+        100;
+  const markerLabel =
+    currentMarker === undefined ? undefined : formatValue(currentMarker);
+
   return (
-    <label className="setting-slider">
+    <label
+      className={`setting-slider${currentMarker === undefined ? "" : " has-current-marker"}`}
+    >
       <span className="setting-slider-heading">
         <span>{label}</span>
         <strong>{formatValue(value)}</strong>
       </span>
-      <input
-        max={max}
-        min={min}
-        onChange={(event) => onChange(Number(event.currentTarget.value))}
-        step={step}
-        type="range"
-        value={value}
-        disabled={disabled}
-      />
+      <span
+        className={`setting-slider-track${currentMarker === undefined ? "" : " has-current-marker"}`}
+      >
+        <input
+          max={max}
+          min={min}
+          onChange={(event) => onChange(Number(event.currentTarget.value))}
+          step={step}
+          type="range"
+          value={value}
+          disabled={disabled}
+        />
+        {markerPosition !== undefined && markerLabel !== undefined && (
+          <span
+            aria-label={`Current thermostat setpoint: ${markerLabel}`}
+            className="setting-slider-current-marker"
+            style={{ left: `${markerPosition}%` }}
+            title={`Current thermostat setpoint: ${markerLabel}`}
+          />
+        )}
+      </span>
       <span className="setting-slider-range">
         <span>{formatValue(min)}</span>
         <span>{formatValue(max)}</span>
       </span>
+      {markerLabel !== undefined && (
+        <span className="setting-slider-marker-caption">
+          Red marker: current thermostat setpoint {markerLabel}
+        </span>
+      )}
     </label>
   );
 }
@@ -241,6 +270,7 @@ export function DeviceControls({ device, onSave }: DeviceControlsProps) {
             step={0.5}
             disabled={saving}
             value={draft.targetTemperature ?? settings.targetTemperature}
+            currentMarker={settings.targetTemperature}
           />
         </>
       )}

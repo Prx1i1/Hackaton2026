@@ -46,7 +46,7 @@ export function AiAutomationToggle({
         }
         type="button"
       >
-        <span />
+        <span>{enabled ? "On" : "Off"}</span>
       </button>
       {error && (
         <span className="ai-automation-error" role="status">

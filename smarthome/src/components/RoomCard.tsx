@@ -52,7 +52,7 @@ export function RoomCard({
       </p>
       <div className="room-ai-indicators">
         <span className={`room-ai-indicator${heatingAiEnabled ? " is-enabled" : ""}`}>
-          Heat AI {heatingAiEnabled ? "on" : "off"}
+          Preference AI {heatingAiEnabled ? "on" : "off"}
         </span>
         <span className={`room-ai-indicator${lightingAiEnabled ? " is-enabled" : ""}`}>
           Light AI {lightingAiEnabled ? "on" : "off"}

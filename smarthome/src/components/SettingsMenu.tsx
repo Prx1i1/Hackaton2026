@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Appearance } from "../types";
+import { AiAutomationToggle } from "./AiAutomationToggle";
 import "./SettingsMenu.css";
 
 type SettingsMenuProps = {
@@ -13,6 +14,8 @@ type SettingsMenuProps = {
   onTimeOverride: (time: string | null) => Promise<void>;
   aiPending: boolean;
   aiError: string;
+  allAiEnabled: boolean;
+  onChangeAllAi: (enabled: boolean) => void;
   onEnableHeatingEverywhere: () => Promise<void>;
   onEnableAllTypesEverywhere: () => Promise<void>;
 };
@@ -28,6 +31,8 @@ export function SettingsMenu({
   onTimeOverride,
   aiPending,
   aiError,
+  allAiEnabled,
+  onChangeAllAi,
   onEnableHeatingEverywhere,
   onEnableAllTypesEverywhere,
 }: SettingsMenuProps) {
@@ -51,6 +56,14 @@ export function SettingsMenu({
       </summary>
       <div className="settings-panel">
         <p className="settings-title">AI controls</p>
+        <AiAutomationToggle
+          enabled={allAiEnabled}
+          error=""
+          label="All AI everywhere"
+          note="Heating + lighting · every room"
+          onChange={onChangeAllAi}
+          pending={aiPending}
+        />
         <div className="ai-bulk-actions">
           <button
             disabled={aiPending}

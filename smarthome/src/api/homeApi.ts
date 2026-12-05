@@ -124,7 +124,9 @@ function isHomeSnapshot(value: unknown): value is HomeSnapshot {
     Array.isArray(value.lightingAiRoomIds) &&
     value.lightingAiRoomIds.every((id) => typeof id === "string") &&
     isTime(value.localTime) &&
-    (value.timeOverride === null || isTime(value.timeOverride))
+    (value.timeOverride === null || isTime(value.timeOverride)) &&
+    typeof value.outdoorTemperature === "number" &&
+    Number.isFinite(value.outdoorTemperature)
   );
 }
 

@@ -42,6 +42,7 @@ export type HomeSnapshot = {
   lightingAiRoomIds: string[];
   localTime: string;
   timeOverride: string | null;
+  outdoorTemperature: number;
 };
 
 export type AiCategory = "heating" | "lighting";

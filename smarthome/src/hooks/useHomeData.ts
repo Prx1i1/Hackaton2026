@@ -57,6 +57,7 @@ export function useHomeData() {
   const [heatingAiRoomIds, setHeatingAiRoomIds] = useState<string[]>([]);
   const [lightingAiRoomIds, setLightingAiRoomIds] = useState<string[]>([]);
   const [localTime, setLocalTime] = useState("12:00");
+  const [outdoorTemperature, setOutdoorTemperature] = useState(16.5);
   const [timeOverride, setTimeOverrideState] = useState<string | null>(null);
   const [automationPending, setAutomationPending] = useState(false);
   const [automationError, setAutomationError] = useState("");
@@ -98,6 +99,7 @@ export function useHomeData() {
         setHeatingAiRoomIds(result.heatingAiRoomIds);
         setLightingAiRoomIds(result.lightingAiRoomIds);
         setLocalTime(result.localTime);
+        setOutdoorTemperature(result.outdoorTemperature);
         setTimeOverrideState(result.timeOverride);
         hasLoadedSnapshot.current = true;
         setError("");
@@ -183,6 +185,7 @@ export function useHomeData() {
     setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
     setLightingAiRoomIds(snapshot.lightingAiRoomIds);
     setLocalTime(snapshot.localTime);
+    setOutdoorTemperature(snapshot.outdoorTemperature);
     setTimeOverrideState(snapshot.timeOverride);
   }, []);
 
@@ -201,6 +204,7 @@ export function useHomeData() {
     setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
     setLightingAiRoomIds(snapshot.lightingAiRoomIds);
     setLocalTime(snapshot.localTime);
+    setOutdoorTemperature(snapshot.outdoorTemperature);
     setTimeOverrideState(snapshot.timeOverride);
   }, []);
 
@@ -283,6 +287,7 @@ export function useHomeData() {
       setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
       setLightingAiRoomIds(snapshot.lightingAiRoomIds);
       setLocalTime(snapshot.localTime);
+      setOutdoorTemperature(snapshot.outdoorTemperature);
       setTimeOverrideState(snapshot.timeOverride);
     } catch (toggleError) {
       setAutomationError(
@@ -306,6 +311,7 @@ export function useHomeData() {
         setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
         setLightingAiRoomIds(snapshot.lightingAiRoomIds);
         setLocalTime(snapshot.localTime);
+        setOutdoorTemperature(snapshot.outdoorTemperature);
         setTimeOverrideState(snapshot.timeOverride);
       } catch (toggleError) {
         setAutomationError(
@@ -329,6 +335,7 @@ export function useHomeData() {
       setAutomationEnabledState(snapshot.automationEnabled);
       setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
       setLightingAiRoomIds(snapshot.lightingAiRoomIds);
+      setOutdoorTemperature(snapshot.outdoorTemperature);
     } catch (enableError) {
       setAutomationError(
         getErrorMessage(enableError, "Could not enable heating AI everywhere."),
@@ -349,6 +356,7 @@ export function useHomeData() {
       setAutomationEnabledState(snapshot.automationEnabled);
       setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
       setLightingAiRoomIds(snapshot.lightingAiRoomIds);
+      setOutdoorTemperature(snapshot.outdoorTemperature);
     } catch (enableError) {
       setAutomationError(
         getErrorMessage(enableError, "Could not enable all AI types everywhere."),
@@ -370,6 +378,7 @@ export function useHomeData() {
       setHeatingAiRoomIds(snapshot.heatingAiRoomIds);
       setLightingAiRoomIds(snapshot.lightingAiRoomIds);
       setLocalTime(snapshot.localTime);
+      setOutdoorTemperature(snapshot.outdoorTemperature);
       setTimeOverrideState(snapshot.timeOverride);
     } catch (changeError) {
       setTimeError(
@@ -407,6 +416,7 @@ export function useHomeData() {
     enableHeatingEverywhere,
     enableAllTypesEverywhere,
     localTime,
+    outdoorTemperature,
     timeOverride,
     timePending,
     timeError,

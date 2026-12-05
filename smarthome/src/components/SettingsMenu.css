@@ -55,6 +55,7 @@
 .ai-bulk-actions {
   display: grid;
   gap: 6px;
+  margin-top: 10px;
 }
 
 .ai-bulk-actions button {

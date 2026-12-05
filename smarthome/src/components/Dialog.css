@@ -909,6 +909,69 @@
   cursor: pointer;
 }
 
+.setting-slider-track.has-current-marker {
+  position: relative;
+  height: 20px;
+  margin: 0 8px;
+}
+
+.setting-slider-track.has-current-marker input {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+}
+
+.setting-slider-track.has-current-marker input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #dfe5dc;
+}
+
+.setting-slider-track.has-current-marker input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: #547a57;
+}
+
+.setting-slider-track.has-current-marker input::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: #dfe5dc;
+}
+
+.setting-slider-track.has-current-marker input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #547a57;
+}
+
+.setting-slider-current-marker {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: #d64545;
+  box-shadow: 0 0 0 1px #fff;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.setting-slider-marker-caption {
+  color: #b83c3c;
+  font-size: 9px;
+}
+
 .setting-slider input:focus-visible,
 .power-toggle:focus-visible,
 .device-options-button:focus-visible,
@@ -1194,6 +1257,24 @@
 
 :root[data-theme="dark"] .setting-slider input {
   accent-color: #a6c39d;
+}
+
+:root[data-theme="dark"] .setting-slider-track.has-current-marker input::-webkit-slider-runnable-track,
+:root[data-theme="dark"] .setting-slider-track.has-current-marker input::-moz-range-track {
+  background: #45554a;
+}
+
+:root[data-theme="dark"] .setting-slider-track.has-current-marker input::-webkit-slider-thumb,
+:root[data-theme="dark"] .setting-slider-track.has-current-marker input::-moz-range-thumb {
+  background: #a6c39d;
+}
+
+:root[data-theme="dark"] .setting-slider-current-marker {
+  box-shadow: 0 0 0 1px #202a24;
+}
+
+:root[data-theme="dark"] .setting-slider-marker-caption {
+  color: #f08a82;
 }
 
 :root[data-theme="dark"] .setting-slider-range {

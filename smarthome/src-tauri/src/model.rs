@@ -1,5 +1,5 @@
 use rill_ml::{
-    OnlineRegressor,
+    OnlineRegressor, WeightedOnlineRegressor,
     models::{LinearRegression, LinearRegressionConfig},
     optim::{Optimizer, SgdConfig},
     pipeline::RegressionPipeline,
@@ -10,11 +10,16 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-const CLIMATE_FEATURE_COUNT: usize = 3;
+const PREFERENCE_FEATURE_COUNT: usize = 3;
+const CONTROLLER_FEATURE_COUNT: usize = 6;
 const LIGHT_FEATURE_COUNT: usize = 2;
 const DEFAULT_SAMPLE_WEIGHT: u16 = 1;
 const USER_ACTION_WEIGHT: u16 = 64;
 const MAX_SAMPLE_WEIGHT: u16 = 128;
+const MIN_THERMOSTAT_SETPOINT: f64 = 16.0;
+const MAX_THERMOSTAT_SETPOINT: f64 = 30.0;
+const HEAT_SIMULATION_RATE: f64 = 0.05;
+const OUTDOOR_EXCHANGE_RATE: f64 = 0.004;
 type RegressionPipelineModel = RegressionPipeline<StandardScaler, LinearRegression>;
 const LEGACY_BASE_DATASET: &[(f64, f64, f64)] = &[
     (18.0, 40.0, 22.0),
@@ -49,9 +54,40 @@ fn time_features(time_of_day: u16) -> [f64; 2] {
     [angle.sin(), angle.cos()]
 }
 
-fn build_features(ambient_temperature: f64, time_of_day: u16) -> Vec<f64> {
+fn preference_features(humidity: f64, time_of_day: u16) -> Vec<f64> {
     let [time_sin, time_cos] = time_features(time_of_day);
-    vec![ambient_temperature, time_sin, time_cos]
+    vec![humidity, time_sin, time_cos]
+}
+
+fn controller_features(
+    ambient_temperature: f64,
+    outdoor_temperature: f64,
+    desired_temperature: f64,
+    humidity: f64,
+    time_of_day: u16,
+) -> Vec<f64> {
+    let [time_sin, time_cos] = time_features(time_of_day);
+    vec![
+        ambient_temperature,
+        outdoor_temperature,
+        desired_temperature,
+        humidity,
+        time_sin,
+        time_cos,
+    ]
+}
+
+fn target_controller_setpoint(
+    ambient_temperature: f64,
+    outdoor_temperature: f64,
+    desired_temperature: f64,
+) -> f64 {
+    (ambient_temperature
+        + (desired_temperature
+            - ambient_temperature
+            - OUTDOOR_EXCHANGE_RATE * (outdoor_temperature - ambient_temperature))
+            / HEAT_SIMULATION_RATE)
+        .clamp(MIN_THERMOSTAT_SETPOINT, MAX_THERMOSTAT_SETPOINT)
 }
 
 fn build_pipeline(feature_count: usize) -> RegressionPipelineModel {
@@ -74,16 +110,25 @@ struct Sample {
     weight: u16,
 }
 
+pub struct ClimateTrainingSample {
+    pub room_id: String,
+    pub ambient_temperature: f64,
+    pub outdoor_temperature: f64,
+    pub humidity: f64,
+    pub time_of_day: u16,
+    pub desired_temperature: f64,
+}
+
 fn default_sample_weight() -> u16 {
     DEFAULT_SAMPLE_WEIGHT
 }
 
-const BASE_DATASET: (f64, f64) = (20.0, 20.0);
+const BASE_DATASET: (f64, f64) = (45.0, 20.0);
 
 fn base_samples() -> Vec<Sample> {
-    let (ambient_temperature, setpoint) = BASE_DATASET;
+    let (humidity, setpoint) = BASE_DATASET;
     vec![Sample {
-        features: build_features(ambient_temperature, 720),
+        features: preference_features(humidity, 720),
         target: setpoint,
         weight: DEFAULT_SAMPLE_WEIGHT,
     }]
@@ -109,16 +154,15 @@ struct RoomModel {
 }
 
 impl RoomModel {
-    fn new() -> Self {
+    fn new(feature_count: usize) -> Self {
         RoomModel {
-            pipeline: build_pipeline(CLIMATE_FEATURE_COUNT),
+            pipeline: build_pipeline(feature_count),
             samples: Vec::new(),
         }
     }
 
-    /// Odtworzenie modelu z podanego zestawu próbek (używane przy inicjalizacji i resecie)
-    fn from_samples(samples: Vec<Sample>) -> Self {
-        let mut room = RoomModel::new();
+    fn from_preference_samples(samples: Vec<Sample>) -> Self {
+        let mut room = RoomModel::new(PREFERENCE_FEATURE_COUNT);
         let samples: Vec<_> = samples
             .into_iter()
             .filter(|sample| !is_legacy_base_sample(sample))
@@ -129,14 +173,40 @@ impl RoomModel {
             samples
         };
         for sample in &mut samples {
-            if sample.features.len() == 2 {
-                sample.features = build_features(sample.features[0], 720);
-            } else if sample.features.len() == 4 {
-                sample.features = vec![sample.features[0], sample.features[2], sample.features[3]];
+            match sample.features.len() {
+                2 => {
+                    sample.features =
+                        preference_features(sample.features[1], 720);
+                }
+                3 => {}
+                4 => {
+                    sample.features =
+                        vec![sample.features[1], sample.features[2], sample.features[3]];
+                }
+                5 => {
+                    sample.features =
+                        vec![sample.features[2], sample.features[3], sample.features[4]];
+                }
+                _ => {}
             }
-            for _ in 0..sample.weight.clamp(1, MAX_SAMPLE_WEIGHT) {
-                let _ = room.pipeline.learn(&sample.features, sample.target);
-            }
+            let _ = room.pipeline.learn_weighted(
+                &sample.features,
+                sample.target,
+                f64::from(sample.weight.clamp(1, MAX_SAMPLE_WEIGHT)),
+            );
+        }
+        room.samples = samples;
+        room
+    }
+
+    fn from_controller_samples(samples: Vec<Sample>) -> Self {
+        let mut room = RoomModel::new(CONTROLLER_FEATURE_COUNT);
+        for sample in &samples {
+            let _ = room.pipeline.learn_weighted(
+                &sample.features,
+                sample.target,
+                f64::from(sample.weight.clamp(1, MAX_SAMPLE_WEIGHT)),
+            );
         }
         room.samples = samples;
         room
@@ -144,11 +214,9 @@ impl RoomModel {
 
     fn learn(&mut self, features: &[f64], target: f64, weight: u16) -> Result<(), String> {
         let weight = weight.clamp(1, MAX_SAMPLE_WEIGHT);
-        for _ in 0..weight {
-            self.pipeline
-                .learn(features, target)
-                .map_err(|e| format!("Błąd uczenia: {:?}", e))?;
-        }
+        self.pipeline
+            .learn_weighted(features, target, f64::from(weight))
+            .map_err(|e| format!("Błąd uczenia: {:?}", e))?;
         self.samples.push(Sample {
             features: features.to_vec(),
             target,
@@ -304,8 +372,10 @@ impl LightRoomModel {
 // ========== Menedżer globalny ==========
 pub struct ModelManager {
     rooms: HashMap<String, RoomModel>,
+    controllers: HashMap<String, RoomModel>,
     lights: HashMap<String, LightRoomModel>,
     data_path: PathBuf,
+    controller_data_path: PathBuf,
     light_data_path: PathBuf,
     base_room_id: String,
 }
@@ -313,16 +383,20 @@ pub struct ModelManager {
 impl ModelManager {
     pub fn new(data_dir: PathBuf) -> Self {
         let data_path = data_dir.join("room_training_data.json");
+        let controller_data_path = data_dir.join("thermostat_controller_data.json");
         let light_data_path = data_dir.join("light_training_data.json");
         let base_room_id = "default".to_string();
         let mut manager = ModelManager {
             rooms: HashMap::new(),
+            controllers: HashMap::new(),
             lights: HashMap::new(),
             data_path,
+            controller_data_path,
             light_data_path,
             base_room_id,
         };
         manager.load_from_disk();
+        manager.load_controllers_from_disk();
         manager.load_light_data();
         manager
     }
@@ -330,70 +404,98 @@ impl ModelManager {
     pub fn record_user_action(
         &mut self,
         room_id: &str,
-        ambient_temperature: f64,
+        humidity: f64,
         time_of_day: u16,
         user_setpoint: f64,
     ) -> Result<(), String> {
-        let features = build_features(ambient_temperature, time_of_day);
+        let features = preference_features(humidity, time_of_day);
         let room = self
             .rooms
             .entry(room_id.to_string())
-            .or_insert_with(|| RoomModel::from_samples(base_samples()));
+            .or_insert_with(|| RoomModel::from_preference_samples(base_samples()));
         room.learn(&features, user_setpoint, USER_ACTION_WEIGHT)?;
         self.save_to_disk()?;
         Ok(())
     }
 
-    pub fn predict_setpoint(
+    pub fn record_environment_samples(
+        &mut self,
+        samples: &[ClimateTrainingSample],
+    ) -> Result<(), String> {
+        for sample in samples {
+            let features = controller_features(
+                sample.ambient_temperature,
+                sample.outdoor_temperature,
+                sample.desired_temperature,
+                sample.humidity,
+                sample.time_of_day,
+            );
+            let target = target_controller_setpoint(
+                sample.ambient_temperature,
+                sample.outdoor_temperature,
+                sample.desired_temperature,
+            );
+            let room = self
+                .controllers
+                .entry(sample.room_id.clone())
+                .or_insert_with(|| RoomModel::new(CONTROLLER_FEATURE_COUNT));
+            room.learn(&features, target, DEFAULT_SAMPLE_WEIGHT)?;
+        }
+        if !samples.is_empty() {
+            self.save_controllers_to_disk()?;
+        }
+        Ok(())
+    }
+
+    pub fn predict_desired_temperature(
+        &self,
+        room_id: &str,
+        humidity: f64,
+        time_of_day: u16,
+    ) -> Result<f64, String> {
+        let features = preference_features(humidity, time_of_day);
+        match self.rooms.get(room_id) {
+            Some(room) if !room.samples.is_empty() => {
+                let prediction = room.predict_raw(&features)?;
+                if prediction.is_finite() {
+                    Ok(prediction.clamp(MIN_THERMOSTAT_SETPOINT, MAX_THERMOSTAT_SETPOINT))
+                } else {
+                    Err("The preference model returned an invalid prediction.".into())
+                }
+            }
+            _ => Ok(BASE_DATASET.1),
+        }
+    }
+
+    pub fn predict_thermostat_setpoint(
         &self,
         room_id: &str,
         ambient_temperature: f64,
+        outdoor_temperature: f64,
+        desired_temperature: f64,
+        humidity: f64,
         time_of_day: u16,
     ) -> Result<f64, String> {
-        let features = build_features(ambient_temperature, time_of_day);
-
-        let own = match self.rooms.get(room_id) {
-            Some(room) if !room.samples.is_empty() => room.predict_raw(&features)?,
-            _ => {
-                let others: Vec<f64> = self
-                    .rooms
-                    .iter()
-                    .filter(|(id, _)| id.as_str() != room_id)
-                    .filter_map(|(_, room)| {
-                        if room.samples.is_empty() {
-                            None
-                        } else {
-                            room.predict_raw(&features).ok()
-                        }
-                    })
-                    .collect();
-                if others.is_empty() {
-                    return Ok(ambient_temperature);
-                }
-                others.iter().sum::<f64>() / others.len() as f64
-            }
+        let fallback = target_controller_setpoint(
+            ambient_temperature,
+            outdoor_temperature,
+            desired_temperature,
+        );
+        let Some(room) = self.controllers.get(room_id) else {
+            return Ok(fallback);
         };
-
-        let mut prior_sum = 0.0;
-        let mut prior_count = 0usize;
-        for (id, room) in &self.rooms {
-            if id == room_id || room.samples.is_empty() {
-                continue;
-            }
-            if let Ok(p) = room.predict_raw(&features) {
-                prior_sum += p;
-                prior_count += 1;
-            }
+        let features = controller_features(
+            ambient_temperature,
+            outdoor_temperature,
+            desired_temperature,
+            humidity,
+            time_of_day,
+        );
+        let prediction = room.predict_raw(&features)?;
+        if !prediction.is_finite() {
+            return Err("The thermostat controller returned an invalid prediction.".into());
         }
-
-        let final_pred = if prior_count > 0 {
-            let prior = prior_sum / prior_count as f64;
-            own * 0.85 + prior * 0.15
-        } else {
-            own
-        };
-
-        Ok(final_pred)
+        Ok(prediction.clamp(MIN_THERMOSTAT_SETPOINT, MAX_THERMOSTAT_SETPOINT))
     }
 
     pub fn record_light_action(
@@ -426,9 +528,11 @@ impl ModelManager {
     /// Reset bieżącego zbioru danych do stanu bazowego (zachowuje tylko wbudowane próbki)
     pub fn reset_to_base(&mut self, room_id: Option<&str>) -> Result<(), String> {
         let target = room_id.unwrap_or(&self.base_room_id).to_string();
-        let room = RoomModel::from_samples(base_samples());
-        self.rooms.insert(target, room);
+        let room = RoomModel::from_preference_samples(base_samples());
+        self.rooms.insert(target.clone(), room);
         self.save_to_disk()?;
+        self.controllers.remove(&target);
+        self.save_controllers_to_disk()?;
         Ok(())
     }
 
@@ -437,9 +541,11 @@ impl ModelManager {
         self.rooms.clear();
         self.rooms.insert(
             self.base_room_id.clone(),
-            RoomModel::from_samples(base_samples()),
+            RoomModel::from_preference_samples(base_samples()),
         );
         self.save_to_disk()?;
+        self.controllers.clear();
+        self.save_controllers_to_disk()?;
         Ok(())
     }
 
@@ -454,6 +560,19 @@ impl ModelManager {
             .map_err(|error| format!("Could not encode temperature training data: {error}"))?;
         fs::write(&self.data_path, json)
             .map_err(|error| format!("Could not save temperature training data: {error}"))
+    }
+
+    fn save_controllers_to_disk(&self) -> Result<(), String> {
+        let all_data: HashMap<_, _> = self
+            .controllers
+            .iter()
+            .filter(|(_, model)| !model.samples.is_empty())
+            .map(|(id, model)| (id.clone(), model.samples.clone()))
+            .collect();
+        let json = serde_json::to_string_pretty(&all_data)
+            .map_err(|error| format!("Could not encode thermostat controller data: {error}"))?;
+        fs::write(&self.controller_data_path, json)
+            .map_err(|error| format!("Could not save thermostat controller data: {error}"))
     }
 
     fn save_light_data(&self) -> Result<(), String> {
@@ -485,13 +604,12 @@ impl ModelManager {
     }
 
     fn load_from_disk(&mut self) {
-        // Jeśli plik nie istnieje, zainicjalizuj domyślne pomieszczenie danymi bazowymi
         let content = match fs::read_to_string(&self.data_path) {
             Ok(c) => c,
             Err(_) => {
                 self.rooms.insert(
                     self.base_room_id.clone(),
-                    RoomModel::from_samples(base_samples()),
+                    RoomModel::from_preference_samples(base_samples()),
                 );
                 return;
             }
@@ -502,23 +620,35 @@ impl ModelManager {
             Err(_) => {
                 self.rooms.insert(
                     self.base_room_id.clone(),
-                    RoomModel::from_samples(base_samples()),
+                    RoomModel::from_preference_samples(base_samples()),
                 );
                 return;
             }
         };
 
         for (room_id, samples) in all_data {
-            let room = RoomModel::from_samples(samples);
+            let room = RoomModel::from_preference_samples(samples);
             self.rooms.insert(room_id, room);
         }
 
-        // Upewnij się, że domyślne pomieszczenie istnieje
         if !self.rooms.contains_key(&self.base_room_id) {
             self.rooms.insert(
                 self.base_room_id.clone(),
-                RoomModel::from_samples(base_samples()),
+                RoomModel::from_preference_samples(base_samples()),
             );
+        }
+    }
+
+    fn load_controllers_from_disk(&mut self) {
+        let Ok(content) = fs::read_to_string(&self.controller_data_path) else {
+            return;
+        };
+        let Ok(all_data) = serde_json::from_str::<HashMap<String, Vec<Sample>>>(&content) else {
+            return;
+        };
+        for (room_id, samples) in all_data {
+            self.controllers
+                .insert(room_id, RoomModel::from_controller_samples(samples));
         }
     }
 }
@@ -545,26 +675,60 @@ fn get_manager() -> &'static Mutex<ModelManager> {
 #[tauri::command]
 pub fn record_action(
     room_id: String,
-    ambient_temperature: f64,
+    humidity: f64,
     time_of_day: u16,
     user_setpoint: f64,
 ) -> Result<(), String> {
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .record_user_action(&room_id, ambient_temperature, time_of_day, user_setpoint)
+        .record_user_action(
+            &room_id,
+            humidity,
+            time_of_day,
+            user_setpoint,
+        )
+}
+
+pub fn record_environment_samples(samples: Vec<ClimateTrainingSample>) -> Result<(), String> {
+    get_manager()
+        .lock()
+        .map_err(|error| error.to_string())?
+        .record_environment_samples(&samples)
 }
 
 #[tauri::command]
-pub fn predict_temperature(
+pub fn predict_desired_temperature(
     room_id: String,
-    ambient_temperature: f64,
+    humidity: f64,
     time_of_day: u16,
 ) -> Result<f64, String> {
     get_manager()
         .lock()
         .map_err(|e| e.to_string())?
-        .predict_setpoint(&room_id, ambient_temperature, time_of_day)
+        .predict_desired_temperature(&room_id, humidity, time_of_day)
+}
+
+#[tauri::command]
+pub fn predict_thermostat_setpoint(
+    room_id: String,
+    ambient_temperature: f64,
+    outdoor_temperature: f64,
+    desired_temperature: f64,
+    humidity: f64,
+    time_of_day: u16,
+) -> Result<f64, String> {
+    get_manager()
+        .lock()
+        .map_err(|error| error.to_string())?
+        .predict_thermostat_setpoint(
+            &room_id,
+            ambient_temperature,
+            outdoor_temperature,
+            desired_temperature,
+            humidity,
+            time_of_day,
+        )
 }
 
 #[tauri::command]
@@ -615,16 +779,40 @@ mod tests {
         let sample: Sample =
             serde_json::from_str(r#"{"features":[20.0,45.0],"target":22.0}"#).unwrap();
         assert_eq!(sample.weight, DEFAULT_SAMPLE_WEIGHT);
-        let migrated = RoomModel::from_samples(vec![sample]);
-        assert_eq!(migrated.samples[0].features.len(), CLIMATE_FEATURE_COUNT);
+        let migrated = RoomModel::from_preference_samples(vec![sample]);
+        assert_eq!(migrated.samples[0].features[0], 45.0);
+        assert!(migrated.samples[0].features[1].abs() < f64::EPSILON);
+        assert_eq!(migrated.samples[0].features[2], -1.0);
 
         let previous_time_aware_sample = Sample {
             features: vec![20.0, 45.0, 0.0, 1.0],
             target: 22.0,
             weight: DEFAULT_SAMPLE_WEIGHT,
         };
-        let migrated = RoomModel::from_samples(vec![previous_time_aware_sample]);
-        assert_eq!(migrated.samples[0].features, vec![20.0, 0.0, 1.0]);
+        let migrated = RoomModel::from_preference_samples(vec![previous_time_aware_sample]);
+        assert_eq!(
+            migrated.samples[0].features,
+            vec![45.0, 0.0, 1.0]
+        );
+
+        let current_time_aware_sample = Sample {
+            features: vec![20.0, 25.0, 48.0, 0.0, 1.0],
+            target: 22.0,
+            weight: DEFAULT_SAMPLE_WEIGHT,
+        };
+        let migrated = RoomModel::from_preference_samples(vec![current_time_aware_sample]);
+        assert_eq!(
+            migrated.samples[0].features,
+            vec![48.0, 0.0, 1.0]
+        );
+
+        let current_preference_sample = Sample {
+            features: vec![48.0, 0.0, -1.0],
+            target: 22.0,
+            weight: DEFAULT_SAMPLE_WEIGHT,
+        };
+        let migrated = RoomModel::from_preference_samples(vec![current_preference_sample]);
+        assert_eq!(migrated.samples[0].features, vec![48.0, 0.0, -1.0]);
     }
 
     #[test]
@@ -632,7 +820,7 @@ mod tests {
         let samples = base_samples();
 
         assert_eq!(samples.len(), 1);
-        assert_eq!(samples[0].features[0], 20.0);
+        assert_eq!(samples[0].features[0], BASE_DATASET.0);
         assert_eq!(samples[0].target, 20.0);
         assert_eq!(samples[0].weight, 1);
     }
@@ -661,25 +849,91 @@ mod tests {
             .collect();
 
         for saved_samples in [legacy_samples, legacy_time_aware_samples] {
-            let migrated = RoomModel::from_samples(saved_samples);
+            let migrated = RoomModel::from_preference_samples(saved_samples);
 
             assert_eq!(migrated.samples.len(), 1);
-            assert_eq!(migrated.samples[0].features[0], 20.0);
+            assert_eq!(migrated.samples[0].features[0], BASE_DATASET.0);
             assert_eq!(migrated.samples[0].target, 20.0);
         }
     }
 
     #[test]
     fn manually_set_temperature_is_recorded_with_high_weight() {
-        let features = build_features(20.0, 1_080);
-        let mut room = RoomModel::from_samples(base_samples());
+        let features = preference_features(45.0, 1_080);
+        let mut room = RoomModel::from_preference_samples(base_samples());
         let before = room.predict_raw(&features).unwrap();
         room.learn(&features, 29.0, USER_ACTION_WEIGHT).unwrap();
         let after = room.predict_raw(&features).unwrap();
 
         assert_eq!(room.samples.last().unwrap().weight, USER_ACTION_WEIGHT);
+        assert_eq!(room.samples.last().unwrap().features[0], 45.0);
         assert!(after > before);
         assert!((29.0 - after) < (29.0 - before));
+    }
+
+    #[test]
+    fn high_manual_preference_remains_high_when_automatic_mode_is_enabled() {
+        let mut manager = ModelManager {
+            rooms: HashMap::new(),
+            controllers: HashMap::new(),
+            lights: HashMap::new(),
+            data_path: std::env::temp_dir().join(format!(
+                "smarthome-preferences-test-{}.json",
+                std::process::id()
+            )),
+            controller_data_path: PathBuf::from("unused-controllers.json"),
+            light_data_path: PathBuf::from("unused-lights.json"),
+            base_room_id: "default".into(),
+        };
+        manager
+            .record_user_action("living-room", 48.0, 720, 29.0)
+            .unwrap();
+
+        let desired = manager
+            .predict_desired_temperature("living-room", 48.0, 720)
+            .unwrap();
+
+        assert!(desired >= 27.0, "expected high setpoint, got {desired}");
+
+        let saved_room = RoomModel::from_preference_samples(
+            manager.rooms["living-room"].samples.clone(),
+        );
+        let restored = saved_room
+            .predict_raw(&preference_features(48.0, 720))
+            .unwrap();
+        assert!(
+            restored >= 27.0,
+            "expected restored model to retain high setpoint, got {restored}"
+        );
+        fs::remove_file(manager.data_path).unwrap();
+    }
+
+    #[test]
+    fn preference_model_uses_humidity_and_time_only() {
+        let features = preference_features(48.0, 720);
+
+        assert_eq!(features.len(), PREFERENCE_FEATURE_COUNT);
+        assert_eq!(features[0], 48.0);
+        assert!((features[1] - 0.0).abs() < f64::EPSILON);
+        assert!((features[2] + 1.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn thermostat_controller_is_limited_by_setpoint_range() {
+        assert_eq!(target_controller_setpoint(15.0, 5.0, 30.0), 30.0);
+        assert_eq!(target_controller_setpoint(30.0, 30.0, 16.0), 16.0);
+    }
+
+    #[test]
+    fn thermostat_controller_learns_separately_from_user_preferences() {
+        let features = controller_features(18.0, 5.0, 21.0, 45.0, 360);
+        let target = target_controller_setpoint(18.0, 5.0, 21.0);
+        let mut controller = RoomModel::new(CONTROLLER_FEATURE_COUNT);
+        controller.learn(&features, target, DEFAULT_SAMPLE_WEIGHT).unwrap();
+
+        assert_eq!(controller.samples.len(), 1);
+        assert_eq!(controller.samples[0].features, features);
+        assert!(controller.samples[0].target > 21.0);
     }
 
     #[test]

@@ -84,8 +84,8 @@ export function RoomDetailsDialog({
         <AiAutomationToggle
           enabled={heatingAiEnabled}
           error={aiError}
-          label={`Heating AI · ${room.name}`}
-          note="Uses ambient temperature and local time"
+          label={`Temperature preference AI · ${room.name}`}
+          note="Learns desired temperatures from time and humidity"
           onChange={(enabled) => onChangeAi("heating", enabled)}
           pending={aiPending}
         />

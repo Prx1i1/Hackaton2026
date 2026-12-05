@@ -31,6 +31,7 @@ function App() {
     updateDeviceSettings,
     moveDevice,
     automationEnabled,
+    outdoorTemperature,
     heatingAiRoomIds,
     lightingAiRoomIds,
     automationPending,
@@ -101,6 +102,8 @@ function App() {
             onTimeOverride={changeTimeOverride}
             aiPending={automationPending}
             aiError={automationError}
+            allAiEnabled={automationEnabled}
+            onChangeAllAi={changeAutomation}
             onEnableHeatingEverywhere={enableHeatingEverywhere}
             onEnableAllTypesEverywhere={enableAllTypesEverywhere}
             timeError={timeError}
@@ -117,6 +120,7 @@ function App() {
             <h1>Everything in its place.</h1>
             <p className="welcome-copy">
               A little overview of what’s happening around your home.
+              {!loading && ` Outside · ${outdoorTemperature.toFixed(1)}°C`}
             </p>
           </div>
           <div className="welcome-art" aria-hidden="true">
