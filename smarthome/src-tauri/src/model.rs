@@ -111,7 +111,6 @@ struct Sample {
 }
 
 pub struct ClimateTrainingSample {
-    pub room_id: String,
     pub ambient_temperature: f64,
     pub outdoor_temperature: f64,
     pub humidity: f64,
@@ -371,7 +370,7 @@ impl LightRoomModel {
 // ========== Menedżer globalny ==========
 pub struct ModelManager {
     rooms: HashMap<String, RoomModel>,
-    controllers: HashMap<String, RoomModel>,
+    controller: Option<RoomModel>,
     lights: HashMap<String, LightRoomModel>,
     data_path: PathBuf,
     controller_data_path: PathBuf,
@@ -387,7 +386,7 @@ impl ModelManager {
         let base_room_id = "default".to_string();
         let mut manager = ModelManager {
             rooms: HashMap::new(),
-            controllers: HashMap::new(),
+            controller: None,
             lights: HashMap::new(),
             data_path,
             controller_data_path,
@@ -434,11 +433,10 @@ impl ModelManager {
                 sample.outdoor_temperature,
                 sample.desired_temperature,
             );
-            let room = self
-                .controllers
-                .entry(sample.room_id.clone())
-                .or_insert_with(|| RoomModel::new(CONTROLLER_FEATURE_COUNT));
-            room.learn(&features, target, DEFAULT_SAMPLE_WEIGHT)?;
+            let controller = self
+                .controller
+                .get_or_insert_with(|| RoomModel::new(CONTROLLER_FEATURE_COUNT));
+            controller.learn(&features, target, DEFAULT_SAMPLE_WEIGHT)?;
         }
         if !samples.is_empty() {
             self.save_controllers_to_disk()?;
@@ -468,7 +466,6 @@ impl ModelManager {
 
     pub fn predict_thermostat_setpoint(
         &self,
-        room_id: &str,
         ambient_temperature: f64,
         outdoor_temperature: f64,
         desired_temperature: f64,
@@ -480,7 +477,8 @@ impl ModelManager {
             outdoor_temperature,
             desired_temperature,
         );
-        let Some(room) = self.controllers.get(room_id) else {
+        let Some(controller) = self.controller.as_ref().filter(|model| !model.samples.is_empty())
+        else {
             return Ok(fallback);
         };
         let features = controller_features(
@@ -490,7 +488,7 @@ impl ModelManager {
             humidity,
             time_of_day,
         );
-        let prediction = room.predict_raw(&features)?;
+        let prediction = controller.predict_raw(&features)?;
         if !prediction.is_finite() {
             return Err("The thermostat controller returned an invalid prediction.".into());
         }
@@ -530,8 +528,6 @@ impl ModelManager {
         let room = RoomModel::from_preference_samples(base_samples());
         self.rooms.insert(target.clone(), room);
         self.save_to_disk()?;
-        self.controllers.remove(&target);
-        self.save_controllers_to_disk()?;
         Ok(())
     }
 
@@ -543,7 +539,7 @@ impl ModelManager {
             RoomModel::from_preference_samples(base_samples()),
         );
         self.save_to_disk()?;
-        self.controllers.clear();
+        self.controller = None;
         self.save_controllers_to_disk()?;
         Ok(())
     }
@@ -562,13 +558,12 @@ impl ModelManager {
     }
 
     fn save_controllers_to_disk(&self) -> Result<(), String> {
-        let all_data: HashMap<_, _> = self
-            .controllers
-            .iter()
-            .filter(|(_, model)| !model.samples.is_empty())
-            .map(|(id, model)| (id.clone(), model.samples.clone()))
-            .collect();
-        let json = serde_json::to_string_pretty(&all_data)
+        let samples = self
+            .controller
+            .as_ref()
+            .map(|model| model.samples.as_slice())
+            .unwrap_or_default();
+        let json = serde_json::to_string_pretty(samples)
             .map_err(|error| format!("Could not encode thermostat controller data: {error}"))?;
         fs::write(&self.controller_data_path, json)
             .map_err(|error| format!("Could not save thermostat controller data: {error}"))
@@ -642,12 +637,24 @@ impl ModelManager {
         let Ok(content) = fs::read_to_string(&self.controller_data_path) else {
             return;
         };
-        let Ok(all_data) = serde_json::from_str::<HashMap<String, Vec<Sample>>>(&content) else {
-            return;
+        let samples = match serde_json::from_str::<Vec<Sample>>(&content) {
+            Ok(samples) => samples,
+            Err(_) => {
+                let Ok(mut legacy_room_samples) =
+                    serde_json::from_str::<HashMap<String, Vec<Sample>>>(&content)
+                else {
+                    return;
+                };
+                let mut room_ids: Vec<_> = legacy_room_samples.keys().cloned().collect();
+                room_ids.sort();
+                room_ids
+                    .into_iter()
+                    .flat_map(|room_id| legacy_room_samples.remove(&room_id).unwrap_or_default())
+                    .collect()
+            }
         };
-        for (room_id, samples) in all_data {
-            self.controllers
-                .insert(room_id, RoomModel::from_controller_samples(samples));
+        if !samples.is_empty() {
+            self.controller = Some(RoomModel::from_controller_samples(samples));
         }
     }
 }
@@ -705,7 +712,6 @@ pub fn predict_desired_temperature(
 
 #[tauri::command]
 pub fn predict_thermostat_setpoint(
-    room_id: String,
     ambient_temperature: f64,
     outdoor_temperature: f64,
     desired_temperature: f64,
@@ -716,7 +722,6 @@ pub fn predict_thermostat_setpoint(
         .lock()
         .map_err(|error| error.to_string())?
         .predict_thermostat_setpoint(
-            &room_id,
             ambient_temperature,
             outdoor_temperature,
             desired_temperature,
@@ -863,7 +868,7 @@ mod tests {
     fn high_manual_preference_remains_high_when_automatic_mode_is_enabled() {
         let mut manager = ModelManager {
             rooms: HashMap::new(),
-            controllers: HashMap::new(),
+            controller: None,
             lights: HashMap::new(),
             data_path: std::env::temp_dir().join(format!(
                 "smarthome-preferences-test-{}.json",
@@ -923,6 +928,98 @@ mod tests {
         assert_eq!(controller.samples.len(), 1);
         assert_eq!(controller.samples[0].features, features);
         assert!(controller.samples[0].target > 21.0);
+    }
+
+    #[test]
+    fn thermostat_controller_is_shared_and_persisted_without_room_keys() {
+        let controller_data_path = std::env::temp_dir().join(format!(
+            "smarthome-shared-controller-test-{}.json",
+            std::process::id()
+        ));
+        let mut manager = ModelManager {
+            rooms: HashMap::new(),
+            controller: None,
+            lights: HashMap::new(),
+            data_path: PathBuf::from("unused-preferences.json"),
+            controller_data_path: controller_data_path.clone(),
+            light_data_path: PathBuf::from("unused-lights.json"),
+            base_room_id: "default".into(),
+        };
+        let samples = [
+            ClimateTrainingSample {
+                ambient_temperature: 18.0,
+                outdoor_temperature: 5.0,
+                humidity: 45.0,
+                time_of_day: 360,
+                desired_temperature: 21.0,
+            },
+            ClimateTrainingSample {
+                ambient_temperature: 20.0,
+                outdoor_temperature: 10.0,
+                humidity: 50.0,
+                time_of_day: 720,
+                desired_temperature: 22.0,
+            },
+        ];
+
+        manager.record_environment_samples(&samples).unwrap();
+        assert_eq!(manager.controller.as_ref().unwrap().samples.len(), 2);
+
+        let saved_samples: Vec<Sample> =
+            serde_json::from_slice(&fs::read(&controller_data_path).unwrap()).unwrap();
+        assert_eq!(saved_samples.len(), 2);
+
+        let mut restored_manager = ModelManager {
+            rooms: HashMap::new(),
+            controller: None,
+            lights: HashMap::new(),
+            data_path: PathBuf::from("unused-preferences.json"),
+            controller_data_path: controller_data_path.clone(),
+            light_data_path: PathBuf::from("unused-lights.json"),
+            base_room_id: "default".into(),
+        };
+        restored_manager.load_controllers_from_disk();
+        assert_eq!(restored_manager.controller.as_ref().unwrap().samples.len(), 2);
+        fs::remove_file(controller_data_path).unwrap();
+    }
+
+    #[test]
+    fn legacy_per_room_controller_data_is_merged_into_shared_model() {
+        let controller_data_path = std::env::temp_dir().join(format!(
+            "smarthome-legacy-controller-test-{}.json",
+            std::process::id()
+        ));
+        let legacy_data = serde_json::json!({
+            "room-a": [{
+                "features": [18.0, 5.0, 21.0, 45.0, 1.0, 0.0],
+                "target": 24.0,
+                "weight": 1
+            }],
+            "room-b": [{
+                "features": [20.0, 10.0, 22.0, 50.0, 0.0, -1.0],
+                "target": 26.0,
+                "weight": 1
+            }]
+        });
+        fs::write(&controller_data_path, legacy_data.to_string()).unwrap();
+        let mut manager = ModelManager {
+            rooms: HashMap::new(),
+            controller: None,
+            lights: HashMap::new(),
+            data_path: PathBuf::from("unused-preferences.json"),
+            controller_data_path: controller_data_path.clone(),
+            light_data_path: PathBuf::from("unused-lights.json"),
+            base_room_id: "default".into(),
+        };
+
+        manager.load_controllers_from_disk();
+
+        assert_eq!(manager.controller.as_ref().unwrap().samples.len(), 2);
+        manager.save_controllers_to_disk().unwrap();
+        let migrated: Vec<Sample> =
+            serde_json::from_slice(&fs::read(&controller_data_path).unwrap()).unwrap();
+        assert_eq!(migrated.len(), 2);
+        fs::remove_file(controller_data_path).unwrap();
     }
 
     #[test]

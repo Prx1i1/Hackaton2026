@@ -1374,7 +1374,6 @@ impl HomeData {
                 device.settings.target_temperature,
             )?;
             let prediction = crate::model::predict_thermostat_setpoint(
-                room_id.clone(),
                 f64::from(temperature),
                 f64::from(self.outdoor_temperature),
                 desired_temperature,
@@ -1864,7 +1863,6 @@ pub fn get_home_snapshot(
         training_examples
             .into_iter()
             .map(|example| crate::model::ClimateTrainingSample {
-                room_id: example.room_id,
                 ambient_temperature: example.temperature,
                 outdoor_temperature: example.outdoor_temperature,
                 humidity: example.humidity,
